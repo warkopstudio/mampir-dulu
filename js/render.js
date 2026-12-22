@@ -44,7 +44,7 @@ export class Renderer {
       this.down = { p, reg, t: performance.now(), fired: false };
       if (reg) { this.press[reg.id] = 1; }
       clearTimeout(this.longTimer);
-      if (reg && reg.long) this.longTimer = setTimeout(() => { if (this.down && this.down.reg === reg) { this.down.fired = true; reg.long(); this.hooks.vib?.(25); } }, 480);
+      if (reg && reg.long) this.longTimer = setTimeout(() => { if (this.down && this.down.reg && this.down.reg.id === reg.id) { this.down.fired = true; const cur = this.regions.find(r => r.id === reg.id) || reg; (cur.long || reg.long)(); this.hooks.vib?.(25); } }, 480);
     });
     const up = (e) => {
       clearTimeout(this.longTimer);
@@ -52,7 +52,8 @@ export class Renderer {
       const d = this.down; this.down = null;
       if (d.fired) return;
       const p = pos(e); const reg = this.hit(p);
-      if (reg && reg === d.reg) { reg.tap(p); this.hooks.vib?.(8); }
+      // wilayah ketuk dibuat ulang tiap frame, jadi bandingkan id-nya (bukan objeknya)
+      if (reg && d.reg && reg.id === d.reg.id) { reg.tap(p); this.hooks.vib?.(8); }
       else if (!reg && this.stylePot != null) this.stylePot = null;
     };
     this.cv.addEventListener('pointerup', up);
@@ -158,6 +159,9 @@ export class Renderer {
     this.t += dt;
     const ctx = this.ctx;
     this.regions = [];
+    this.need = {};
+    for (const c of s.customers) if (c.st === 'order') for (const o of c.order) if (!o.done) this.need[o.k] = (this.need[o.k] || 0) + 1;
+    if (s.borongan && s.borongan.status === 'aktif') for (const k in s.borongan.need) { const l = s.borongan.need[k] - (s.borongan.got[k] || 0); if (l > 0) this.need[k] = (this.need[k] || 0) + l; }
     for (const k in this.press) { this.press[k] = Math.max(0, this.press[k] - dt * 5); if (!this.press[k]) delete this.press[k]; }
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.save();
@@ -573,6 +577,13 @@ export class Renderer {
     ctx.fillStyle = col; rr(ctx, x, y, w, 20, 12); ctx.fill(); ctx.fillRect(x, y + 10, w, 10);
     ctx.fillStyle = '#fff'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(title, x + w / 2, y + 14);
   }
+  // penanda langkah berikutnya: bingkai hijau berdenyut + label
+  cue(x, y, w, h, label = 'Sajikan!') {
+    const ctx = this.ctx; const a = 0.55 + Math.sin(this.t * 8) * 0.35;
+    ctx.save(); ctx.strokeStyle = `rgba(46,160,67,${a})`; ctx.lineWidth = 3; rr(ctx, x, y, w, h, 9); ctx.stroke();
+    if (label) { ctx.font = '900 8.5px system-ui'; const tw = ctx.measureText(label).width + 8; const bob = Math.sin(this.t * 6) * 1.5; ctx.fillStyle = '#2e9b3e'; rr(ctx, x + w / 2 - tw / 2, y - 7 + bob, tw, 12, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + 2 + bob); }
+    ctx.restore();
+  }
   btn(s, id, x, y, w, h, label, icon, stock, onTap, opt = {}) {
     const ctx = this.ctx;
     const sc = this.pressScale(id);
@@ -594,6 +605,7 @@ export class Renderer {
       ctx.fillStyle = '#fff'; ctx.fillText(txt, w / 2 - tw / 2 - 2, -h / 2 + 12.5);
     }
     ctx.restore();
+    if (opt.hint && !(stock != null && stock <= 0)) { ctx.save(); const a = 0.5 + Math.sin(this.t * 7) * 0.4; ctx.strokeStyle = `rgba(255,152,0,${a})`; ctx.lineWidth = 3; rr(ctx, x - 1, y - 1, w + 2, h + 2, 11); ctx.stroke(); ctx.restore(); }
     this.reg(id, x, y, w, h, onTap);
   }
 
@@ -607,7 +619,8 @@ export class Renderer {
       ellipse(ctx, cx, cy + 10, 17, 4, 'rgba(0,0,0,.1)');
       const b = k.bowls[i];
       L.bowls[i] = { x: cx, y: cy - 6 };
-      if (!b) { ctx.strokeStyle = 'rgba(120,90,60,.25)'; ctx.setLineDash([3, 3]); ellipse(ctx, cx, cy + 2, 16, 7, null, 'rgba(120,90,60,.3)', 1.5); ctx.setLineDash([]); continue; }
+      if (!b) { ctx.strokeStyle = 'rgba(120,90,60,.25)'; ctx.setLineDash([3, 3]); ellipse(ctx, cx, cy + 2, 16, 7, null, 'rgba(120,90,60,.3)', 1.5); ctx.setLineDash([]); this.reg('bowlE' + i, cx - bw / 2, cy - 22, bw, 46, () => this.hooks.nope('Mangkuk kosong. Ketuk Mi Gurih untuk merebus mi')); continue; }
+      if (this.need[bowlKeyOf(b)]) this.cue(cx - bw / 2 + 2, cy - 18, bw - 4, 42);
       const sc = this.pressScale('bowl' + i) * (0.95 + (this.t - (b.born || 0) < 0.2 ? 0.2 : 0));
       ctx.save(); ctx.translate(cx, cy + 4); ctx.scale(sc, sc); drawBowl(ctx, b, this.t + i, true); ctx.restore();
       if (b.q < 1) { ctx.fillStyle = '#8d6e63'; ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.fillText('lembek', cx, cy + 22); }
@@ -650,9 +663,14 @@ export class Renderer {
     // tombol
     const by = y + 206, bw2 = 59, bh = 54;
     const ing = (id) => (ctx, cx, cy) => drawIngredient(ctx, id, cx, cy, 0.85);
-    this.btn(s, 'bMi', x + 4, by, bw2, bh, 'Mi Gurih', ing('mi'), s.inv.mi, () => this.hooks.act('startMi'), { col: '#fff3c4' });
-    this.btn(s, 'bTelur', x + 65, by, bw2, bh, 'Telur', ing('telur'), s.inv.telur, () => this.hooks.act('addTelur'));
-    this.btn(s, 'bCabai', x + 4, by + bh + 6, bw2, bh, 'Cabai', ing('cabai'), s.inv.cabai, () => this.hooks.act('addCabai'), { col: '#ffe0e0' });
+    const miNeed = Object.keys(this.need).filter(q => q.startsWith('mi:')).reduce((a, q) => a + this.need[q], 0);
+    const miIn = k.pots.filter(Boolean).length + k.bowls.filter(Boolean).length;
+    const telurNeed = Object.keys(this.need).filter(q => q.startsWith('mi:') && q.includes(':t1')).reduce((a, q) => a + this.need[q], 0);
+    const telurIn = k.pots.filter(p => p && p.telur).length + k.bowls.filter(b => b && b.telur).length;
+    const cabaiHint = k.bowls.some(b => b && b.cabai < 2 && this.need[G.miKey(b.style, b.telur, b.cabai + 1, b.kornet)] && !this.need[bowlKeyOf(b)]);
+    this.btn(s, 'bMi', x + 4, by, bw2, bh, 'Mi Gurih', ing('mi'), s.inv.mi, () => this.hooks.act('startMi'), { col: '#fff3c4', hint: miNeed > miIn && k.pots.some(p => !p) });
+    this.btn(s, 'bTelur', x + 65, by, bw2, bh, 'Telur', ing('telur'), s.inv.telur, () => this.hooks.act('addTelur'), { hint: telurNeed > telurIn && k.pots.some(p => p && !p.telur) });
+    this.btn(s, 'bCabai', x + 4, by + bh + 6, bw2, bh, 'Cabai', ing('cabai'), s.inv.cabai, () => this.hooks.act('addCabai'), { col: '#ffe0e0', hint: cabaiHint });
     if (s.recipes.miKornet) this.btn(s, 'bKornet', x + 65, by + bh + 6, bw2, bh, 'Kornet', ing('kornet'), s.inv.kornet, () => this.hooks.act('addKornet'));
     else this.btn(s, 'bKornet', x + 65, by + bh + 6, bw2, bh, '', null, null, null, { locked: true, lockText: 'Resep rahasia' });
   }
@@ -702,6 +720,7 @@ export class Renderer {
       L.rack[i] = { x: cx, y: cy };
       const sc = this.pressScale('rack' + i) * (rh / 30);
       ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); drawGorengan(ctx, r.type, r.q < 1 ? 1.25 : 1, r.warm, this.t + i); ctx.restore();
+      if (this.need['gr:' + r.type] || this.need['gr:any']) this.cue(cx - 18, cy - rh / 2 + 1, 36, rh - 2, '');
       if (r.warm < D.COOK.coldAt) { ctx.fillStyle = '#4fc3f7'; ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.fillText('dingin', cx, cy + rh / 2 - 1); }
       this.reg('rack' + i, cx - 19, cy - rh / 2, 38, rh, () => this.hooks.act('serveRack', i), () => this.hooks.act('trashRack', i));
     }
@@ -733,9 +752,10 @@ export class Renderer {
     // tombol
     const by = y + 206, bw2 = 59, bh = 54;
     const gi = (t) => (ctx, cx, cy) => { ctx.save(); ctx.translate(cx, cy); ctx.scale(0.95, 0.95); drawGorengan(ctx, t, 0.2, 0, 0); ctx.restore(); };
-    this.btn(s, 'gBakwan', x + 4, by, bw2, bh, 'Bakwan', gi('bakwan'), s.inv.tepung, () => this.hooks.act('startGorengan', 'bakwan'), { col: '#fff3c4' });
-    this.btn(s, 'gTempe', x + 65, by, bw2, bh, 'Tempe', gi('tempe'), s.inv.tempe, () => this.hooks.act('startGorengan', 'tempe'), { col: '#fff3c4' });
-    this.btn(s, 'gPisang', x + 4, by + bh + 6, bw2, bh, 'Pisang', gi('pisang'), s.inv.pisang, () => this.hooks.act('startGorengan', 'pisang'), { col: '#fff3c4' });
+    const grHint = (t) => (this.need['gr:' + t] || 0) > k.rack.filter(r => r.type === t).length + k.wok.filter(w => w && w.type === t).length && k.wok.some(w => !w);
+    this.btn(s, 'gBakwan', x + 4, by, bw2, bh, 'Bakwan', gi('bakwan'), s.inv.tepung, () => this.hooks.act('startGorengan', 'bakwan'), { col: '#fff3c4', hint: grHint('bakwan') });
+    this.btn(s, 'gTempe', x + 65, by, bw2, bh, 'Tempe', gi('tempe'), s.inv.tempe, () => this.hooks.act('startGorengan', 'tempe'), { col: '#fff3c4', hint: grHint('tempe') });
+    this.btn(s, 'gPisang', x + 4, by + bh + 6, bw2, bh, 'Pisang', gi('pisang'), s.inv.pisang, () => this.hooks.act('startGorengan', 'pisang'), { col: '#fff3c4', hint: grHint('pisang') });
     if (s.recipes.bakwanKeju) this.btn(s, 'gKeju', x + 65, by + bh + 6, bw2, bh, 'Bakwan Keju', gi('bakwanKeju'), Math.min(s.inv.keju, s.inv.tepung), () => this.hooks.act('startGorengan', 'bakwanKeju'), { col: '#fff59d' });
     else this.btn(s, 'gKeju', x + 65, by + bh + 6, bw2, bh, '', null, null, null, { locked: true });
     // minyak
@@ -775,7 +795,7 @@ export class Renderer {
       const cx = x + 2 + gw * i + gw / 2, cy = ty - 2;
       const g = k.glasses[i];
       L.glasses[i] = { x: cx, y: cy - 22 };
-      if (!g) { ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(120,90,60,.35)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - 14, cy - 34); ctx.lineTo(cx - 10, cy); ctx.lineTo(cx + 10, cy); ctx.lineTo(cx + 14, cy - 34); ctx.stroke(); ctx.setLineDash([]); continue; }
+      if (!g) { ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(120,90,60,.35)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - 14, cy - 34); ctx.lineTo(cx - 10, cy); ctx.lineTo(cx + 10, cy); ctx.lineTo(cx + 14, cy - 34); ctx.stroke(); ctx.setLineDash([]); this.reg('glassE' + i, cx - gw / 2, cy - 60, gw, 64, () => this.hooks.nope('Gelas kosong. Pilih minuman di tombol bawah')); continue; }
       const fill = Math.min(1, g.t / D.COOK.pour);
       ctx.save(); ctx.translate(cx, cy); const sc = 1.3 * this.pressScale('glass' + i); ctx.scale(sc, sc); drawGlass(ctx, g.base, g.addon, fill, this.t + i); ctx.restore();
       if (fill < 1) {
@@ -785,16 +805,20 @@ export class Renderer {
         ctx.fillStyle = g.base === 'esTeh' ? '#c62828' : '#90a4ae'; rr(ctx, -10, -12, 20, 22, 6); ctx.fill(); ctx.fillStyle = '#607d8b'; ctx.fillRect(-14, -6, 6, 3); ctx.restore();
         ctx.strokeStyle = g.base === 'esTeh' ? '#c8641e' : g.base === 'kopiSusu' ? '#b07a4d' : '#3b2116'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(kx - 12, ky + 2); ctx.quadraticCurveTo(cx + 2, ky + 10, cx, cy - 34 + (1 - fill) * 0); ctx.stroke();
         this.cookRingSimple(cx, cy - 56, fill);
-      } else if (g.addon) { ctx.fillStyle = '#ffb300'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('★', cx + 14, cy - 40); }
+      } else {
+        if (g.addon) { ctx.fillStyle = '#ffb300'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('★', cx + 14, cy - 40); }
+        if (this.need[g.addon ? `dr:${g.base}:${g.addon}` : `dr:${g.base}`]) this.cue(cx - gw / 2 + 2, cy - 50, gw - 4, 52);
+      }
       this.reg('glass' + i, cx - gw / 2, cy - 60, gw, 64, () => this.hooks.act('serveGlass', i), () => this.hooks.act('trashGlass', i));
     }
     // tombol
     const by = y + 206, bw2 = 59, bh = 54;
     const dr = (b) => (ctx, cx, cy) => { ctx.save(); ctx.translate(cx, cy + 10); ctx.scale(0.75, 0.75); drawGlass(ctx, b, null, 1, 0); ctx.restore(); };
     const minStock = (arr) => Math.min(...arr.map(a => s.inv[a]));
-    this.btn(s, 'dHitam', x + 4, by, bw2, bh, 'Kopi Hitam', dr('kopiHitam'), s.inv.kopi, () => this.hooks.act('startDrink', 'kopiHitam'), { col: '#efe1d1' });
-    this.btn(s, 'dSusu', x + 65, by, bw2, bh, 'Kopi Susu', dr('kopiSusu'), minStock(['kopi', 'susu']), () => this.hooks.act('startDrink', 'kopiSusu'), { col: '#f5e6d3' });
-    this.btn(s, 'dTeh', x + 4, by + bh + 6, bw2, bh, 'Es Teh', dr('esTeh'), minStock(['teh', 'es']), () => this.hooks.act('startDrink', 'esTeh'), { col: '#ffe8d6' });
+    const drHint = (b) => Object.keys(this.need).filter(q => q === 'dr:' + b || q.startsWith('dr:' + b + ':')).reduce((a, q) => a + this.need[q], 0) > k.glasses.filter(g => g && g.base === b).length && k.glasses.some(g => !g);
+    this.btn(s, 'dHitam', x + 4, by, bw2, bh, 'Kopi Hitam', dr('kopiHitam'), s.inv.kopi, () => this.hooks.act('startDrink', 'kopiHitam'), { col: '#efe1d1', hint: drHint('kopiHitam') });
+    this.btn(s, 'dSusu', x + 65, by, bw2, bh, 'Kopi Susu', dr('kopiSusu'), minStock(['kopi', 'susu']), () => this.hooks.act('startDrink', 'kopiSusu'), { col: '#f5e6d3', hint: drHint('kopiSusu') });
+    this.btn(s, 'dTeh', x + 4, by + bh + 6, bw2, bh, 'Es Teh', dr('esTeh'), minStock(['teh', 'es']), () => this.hooks.act('startDrink', 'esTeh'), { col: '#ffe8d6', hint: drHint('esTeh') });
     // gas
     const gx = x + 65, gy = by + bh + 6;
     ctx.fillStyle = '#efe7da'; rr(ctx, gx, gy, bw2, bh, 10); ctx.fill();
@@ -918,6 +942,7 @@ function paintBackdrop(ctx, SH, streetY, won) {
   return windows;
 }
 
+function bowlKeyOf(b) { return G.miKey(b.style, b.telur, b.cabai, b.kornet); }
 function lerp(a, b, t) { return a + (b - a) * t; }
 function lerpHex(a, b, t) {
   t = Math.max(0, Math.min(1, t));

@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.1 — 22 Desember 2026
+- Perbaikan: ketukan/klik di dapur (tombol, panci, wajan, gelas, mangkuk) sering tidak terbaca karena wilayah ketuk dibuat ulang tiap frame. Sekarang berfungsi dengan mouse maupun sentuhan.
+- Penanda langkah berikutnya: makanan/minuman yang sudah ditunggu pembeli diberi bingkai hijau berdenyut "Sajikan!", tombol bahan yang dibutuhkan pesanan diberi bingkai oranye, dan mengetuk gelas/mangkuk kosong memberi petunjuk.
+
 ## v1.0.0 — 22 Desember 2026 (versi uji)
 Versi uji pertama untuk 20–30 pemain selama 3 hari.
 
