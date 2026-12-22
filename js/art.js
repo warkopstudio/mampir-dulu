@@ -320,6 +320,31 @@ export function drawCat(ctx, x, y, s, t, fed) {
   ctx.restore();
 }
 
+// Pak RT tidur meringkuk di atas meja (Easter egg)
+export function drawCatNap(ctx, x, y, s, t, bounce = 0) {
+  ctx.save(); ctx.translate(x, y - Math.max(0, bounce) * 6); ctx.scale(s, s);
+  const o = '#f08a2c', od = '#c96a18', cream = '#fbe3c4';
+  const br = 1 + Math.sin(t * 1.6) * 0.035; // napas
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 2, 30, 5, 0, 0, Math.PI * 2); ctx.fill();
+  // ekor melingkar ke depan
+  ctx.strokeStyle = o; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(22, -6); ctx.quadraticCurveTo(30, 4, 6, 2); ctx.quadraticCurveTo(-14, 1, -22, -2); ctx.stroke();
+  // badan roti tawar
+  ctx.save(); ctx.scale(1, br); ellipse(ctx, 2, -12, 26, 13, o); ctx.restore();
+  ctx.strokeStyle = od; ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(4 + i * 7, -24); ctx.lineTo(7 + i * 7, -17); ctx.stroke(); }
+  // kepala rebah
+  ctx.save(); ctx.translate(-16, -12);
+  ctx.fillStyle = o; ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(-11, -18); ctx.lineTo(-3, -10); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(6, -8); ctx.lineTo(9, -19); ctx.lineTo(12, -6); ctx.closePath(); ctx.fill();
+  ellipse(ctx, 0, -2, 13, 10, o); ellipse(ctx, -2, 3, 7, 4.5, cream);
+  ctx.strokeStyle = '#3a2412'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(-6, -3, 2.6, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(4, -3, 2.6, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
+  ellipse(ctx, -1, 2, 1.6, 1.1, '#e57373');
+  ctx.restore();
+  ellipse(ctx, -6, -1, 6, 3.5, cream);
+  ctx.restore();
+}
+
 // ------------------------------------------------------------
 //  IKON HIDANGAN & BAHAN
 // ------------------------------------------------------------

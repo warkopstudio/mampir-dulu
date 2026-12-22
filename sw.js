@@ -1,9 +1,9 @@
 // Service worker: simpan semua file game agar bisa dimainkan offline.
-const CACHE = 'mampir-dulu-v1.3.1';
+const CACHE = 'mampir-dulu-v1.4.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/main.js', './js/game.js', './js/data.js', './js/render.js', './js/art.js', './js/ui.js', './js/audio.js', './js/analytics.js',
-  './icons/icon-192.png', './icons/icon-512.png',
+  './icons/icon-192.png', './icons/icon-512.png', './tools/bot.mjs',
 ];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

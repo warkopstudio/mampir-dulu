@@ -3,7 +3,7 @@
 // ============================================================
 import * as G from './game.js';
 import * as D from './data.js';
-import { rr, ellipse, shade, drawPerson, drawCat, drawDish, drawBowl, drawGorengan, drawGlass, drawSteam, drawIngredient, resolveLook, PAL, drawNasiTelur, drawRoti, drawEsCampur } from './art.js';
+import { rr, ellipse, shade, drawPerson, drawCat, drawCatNap, drawDish, drawBowl, drawGorengan, drawGlass, drawSteam, drawIngredient, resolveLook, PAL, drawNasiTelur, drawRoti, drawEsCampur } from './art.js';
 
 export const W = 400;
 export const KH = 350;
@@ -444,6 +444,8 @@ export class Renderer {
     for (const { c, p } of cs) if (p.pose === 'sit' && !p.back && (c.st === 'eat' || c.st === 'lima' || c.st === 'order')) this.drawTableItems(s, c, p);
     // kucing
     if (s.cat) { const cx = 336, cy = this.counterY + 4; drawCat(ctx, cx, cy, 0.62, this.t, s.cat.fed); this.reg('cat', cx - 22, cy - 50, 44, 50, () => this.hooks.onCat()); if (!s.cat.fed) this.miniBubble(cx, cy - 58, 'Meong?', '#ffe0b2'); }
+    // Pak RT tidur di meja (Easter egg)
+    if (s.nap && !s.cat) this.drawNap(s);
     // borongan
     if (s.borongan && s.borongan.status === 'aktif') this.drawCrate(s);
     // malam & cahaya
@@ -603,12 +605,12 @@ export class Renderer {
     if (painted) {
       ctx.fillStyle = '#ffce54'; for (let x = 0; x < W; x += 28) { ctx.beginPath(); ctx.moveTo(x, SH); ctx.lineTo(x + 14, y + 12); ctx.lineTo(x + 28, SH); ctx.fill(); }
       ctx.fillStyle = '#fff8e7'; rr(ctx, W / 2 - 78, y + 15, 156, SH - y - 18, 6); ctx.fill();
-      ctx.fillStyle = '#c0392b'; ctx.font = '900 17px system-ui'; ctx.textAlign = 'center'; ctx.fillText('MAMPIR DULU!', W / 2, SH - 9);
+      ctx.fillStyle = '#c0392b'; ctx.textAlign = 'center'; fitFont(ctx, signName(s).toUpperCase(), 146, 17, '900'); ctx.fillText(signName(s).toUpperCase(), W / 2, SH - 9);
     } else {
       ctx.strokeStyle = 'rgba(60,35,15,.35)'; ctx.lineWidth = 1; for (let x = 0; x < W; x += 50) { ctx.beginPath(); ctx.moveTo(x, y + 12); ctx.lineTo(x, SH); ctx.stroke(); }
       ctx.save(); ctx.translate(W / 2, y + 26); ctx.rotate(-0.03);
       ctx.fillStyle = '#d8b98a'; rr(ctx, -62, -10, 124, 24, 2); ctx.fill();
-      ctx.fillStyle = '#3b2a1a'; ctx.font = 'italic 900 14px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Mampir Dulu!', 0, 7);
+      ctx.fillStyle = '#3b2a1a'; ctx.textAlign = 'center'; fitFont(ctx, signName(s), 116, 14, 'italic 900'); ctx.fillText(signName(s), 0, 7);
       ctx.restore();
     }
     // barang di meja
@@ -645,6 +647,19 @@ export class Renderer {
     }
   }
 
+  drawNap(s) {
+    const ctx = this.ctx, n = s.nap, cx = 330, cy = this.counterY + 2;
+    if (this._napTaps !== n.taps) { this._napTaps = n.taps; this._napHit = this.t; }
+    const since = this.t - (this._napHit ?? -9), bounce = since < 0.35 ? Math.sin(since / 0.35 * Math.PI) : 0;
+    drawCatNap(ctx, cx, cy, 0.74, this.t, bounce);
+    // Zzz melayang
+    ctx.save(); ctx.textAlign = 'left'; ctx.fillStyle = '#5d4037';
+    for (let i = 0; i < 3; i++) { const ph = (this.t * 0.45 + i / 3) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.85; ctx.font = `900 ${8 + i * 2}px system-ui`; ctx.fillText('z', cx - 16 + ph * 14 + i * 3, cy - 22 - ph * 22); }
+    ctx.restore();
+    if (n.taps > 0 && n.taps < D.CATNAP.taps) { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - since); this.miniBubble(cx, cy - 34, n.taps >= D.CATNAP.taps - 1 ? 'Mrrr... hampir bangun' : 'Mrrr', '#ffe0b2'); ctx.restore(); }
+    this.reg('nap', cx - 30, cy - 34, 60, 38, () => this.hooks.onCatNap && this.hooks.onCatNap());
+  }
+
   drawCrate(s) {
     const ctx = this.ctx, x = 22, y = this.counterY - 26;
     const b = s.borongan; const def = D.BORONGAN.find(q => q.id === b.id);
@@ -673,7 +688,7 @@ export class Renderer {
     const neon = s.upgrades.neon, lit = neon && night > 0.25 && lampOn ? (Math.sin(this.t * 3) > -0.95 ? 1 : 0.3) : 0;
     ctx.save(); ctx.fillStyle = neon ? '#1b1230' : '#c0392b'; rr(ctx, W / 2 - 84, ay * 0.12, 168, ay * 0.72, 6); ctx.fill();
     if (neon) { ctx.shadowColor = '#ffcc33'; ctx.shadowBlur = 16 * lit; ctx.strokeStyle = lit ? '#ffe082' : '#8d6e63'; ctx.lineWidth = 1.5; rr(ctx, W / 2 - 80, ay * 0.12 + 3, 160, ay * 0.72 - 6, 5); ctx.stroke(); }
-    ctx.fillStyle = neon ? (lit ? '#fff3c4' : '#ffd54a') : '#fff8e7'; ctx.font = `900 ${Math.round(ay * 0.42)}px system-ui`; ctx.textAlign = 'center'; ctx.fillText('MAMPIR DULU!', W / 2, ay * 0.62);
+    ctx.fillStyle = neon ? (lit ? '#fff3c4' : '#ffd54a') : '#fff8e7'; ctx.textAlign = 'center'; fitFont(ctx, signName(s).toUpperCase(), 156, Math.round(ay * 0.42), '900'); ctx.fillText(signName(s).toUpperCase(), W / 2, ay * 0.62);
     ctx.restore();
     // lampu TL
     for (const lx of [90, 310]) { ctx.fillStyle = lampOn && night > 0.2 ? '#fffde7' : '#eceff1'; rr(ctx, lx - 26, ay + 2, 52, 5, 2); ctx.fill(); }
@@ -1465,6 +1480,8 @@ function paintBackdropKios(ctx, SH, streetY, rivalOpen) {
 }
 
 function dishShort(k) { return G.dishName(k).replace('Roti Bakar ', 'Roti ').replace('Nasi Telur + Sambal', 'Nasi Telur +Sambal').replace('Tempe Goreng', 'Tempe').replace('Pisang Goreng', 'Pisang').replace(' + Telur Rebus', ' +Telur').replace(' + Telur Ceplok', ' +Ceplok').replace(' + Pedas x2', ' +Pedas2').replace(' + Pedas', ' +Pedas').replace(' + Kornet', ' +Kornet'); }
+function signName(s) { return (s.warkopName || 'Mampir Dulu!').slice(0, 20); }
+function fitFont(ctx, t, maxW, px, w) { let f = px; ctx.font = `${w} ${f}px system-ui`; while (f > 8 && ctx.measureText(t).width > maxW) { f -= 1; ctx.font = `${w} ${f}px system-ui`; } }
 function fitText(ctx, t, maxW) { if (ctx.measureText(t).width <= maxW) return t; while (t.length > 3 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; }
 function woodGrain(ctx, x, y, w, h, col) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1; for (let i = 0; i < h; i += 5) { ctx.beginPath(); ctx.moveTo(x, y + i); for (let xx = 0; xx <= w; xx += 40) ctx.quadraticCurveTo(x + xx + 20, y + i + Math.sin(i * 0.7 + xx) * 2, x + xx + 40, y + i); ctx.stroke(); } ctx.restore(); }
 function wrapText(ctx, text, maxW, font) { ctx.save(); ctx.font = font; const words = text.split(' '), out = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; } if (cur) out.push(cur); ctx.restore(); return out; }

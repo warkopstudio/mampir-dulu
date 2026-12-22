@@ -37,10 +37,11 @@ export class UI {
   }
   askQuitToMenu() {
     const s = this.s;
-    this.confirmBox('Keluar ke menu utama?', s && s.replay ? 'Hasil ulang hari ini tidak dicatat.' : 'Progres tersimpan.', 'Keluar', () => this.quitToMenu());
+    this.confirmBox('Keluar ke menu utama?', s && s.replay ? 'Hasil ulang hari ini tidak dicatat.' : s && s.mode === 'tantangan' ? 'Tantangan hari ini belum selesai, skornya tidak dicatat.' : 'Progres tersimpan.', 'Keluar', () => this.quitToMenu());
   }
   askExitGame() { this.confirmBox('Keluar dari Mampir Dulu?', 'Progres tersimpan. Sampai jumpa besok!', 'Keluar', () => this.app.exitGame()); }
   backPressed() {
+    if (this.app.slot === 'rekam') { this.app.audio.play('tap'); return this.app.endRekam(); }
     if (this.confirmOpen) return this.confirmClose();
     if (this.overlay.querySelector('.title-sheet')) return this.askExitGame();
     const x = this.modal && this.overlay.querySelector('.close'); if (x) { this.app.audio.play('tap'); return this.close(); } // tutup lembar kecil dulu (Kelola, Pengaturan, dll.)
@@ -64,7 +65,7 @@ export class UI {
     if (Math.abs(diff) > 1) { this.shownSaldo += diff * Math.min(1, dt * 6) + Math.sign(diff) * 20; if (Math.sign(s.saldo - this.shownSaldo) !== Math.sign(diff)) this.shownSaldo = s.saldo; }
     else this.shownSaldo = s.saldo;
     const GL = G.goal(s);
-    set('#hDay', s.replay ? `Ulang Hari ${s.day}` : s.mode === 'bebas' ? `Hari ${s.day} · Bebas` : `Hari ${s.day}/${GL.days}`);
+    set('#hDay', s.mode === 'tantangan' ? '🏆 Tantangan' : s.replay ? `Ulang Hari ${s.day}` : s.mode === 'bebas' ? `Hari ${s.day} · Bebas` : `Hari ${s.day}/${GL.days}`);
     set('#hDate', `${G.dateLabel(s.day)} · ${G.isTanggalTua(s.day) ? 'tanggal tua' : 'tanggal muda'}`);
     set('#hClock', G.clockLabel(s.minute));
     const ph = G.currentPhase(s);
@@ -137,6 +138,7 @@ export class UI {
         <div class="title-btns">
           ${hasSave ? `<button class="big-btn green pulse" data-a="cont">▶ ${this.contLabel()}</button><button class="big-btn ghost" data-a="new">Mulai Baru</button>` : `<button class="big-btn green pulse" data-a="new">▶ Mulai</button>`}
           ${this.app.bebasInfo().unlocked || Object.keys(s.records?.days || {}).length ? `<div class="row" style="gap:8px">${this.app.bebasInfo().unlocked ? `<button class="big-btn ghost" data-a="bebas" style="flex:1">🌙 Mode Bebas</button>` : ''}${Object.keys(s.records?.days || {}).length ? `<button class="big-btn ghost" data-a="rec" style="flex:1">⭐ Catatan Hari</button>` : ''}</div>` : ''}
+          <button class="big-btn teal" data-a="ch">🏆 Tantangan Harian</button>
           <div class="row" style="gap:8px"><button class="big-btn ghost" data-a="how" style="flex:1">📖 Cara Main</button><button class="big-btn ghost" data-a="set" style="flex:1">⚙ Pengaturan</button></div>
           <button class="big-btn ghost follow" data-a="follow">📺 Ikuti Kami · Kos Tanggal Tua</button>
           <button class="big-btn ghost" data-a="exit">🚪 Keluar</button>
@@ -155,6 +157,7 @@ export class UI {
     el.querySelector('[data-a="follow"]').onclick = () => { this.app.audio.init(); this.showFollow(() => this.showTitle(hasSave)); };
     const bb = el.querySelector('[data-a="bebas"]'); if (bb) bb.onclick = () => { this.app.audio.init(); this.showBebas(); };
     el.querySelector('[data-a="exit"]').onclick = () => this.askExitGame();
+    el.querySelector('[data-a="ch"]').onclick = () => { this.app.audio.init(); this.app.audio.play('page'); this.showChallenge(null, () => this.showTitle(hasSave)); };
     const rc = el.querySelector('[data-a="rec"]'); if (rc) rc.onclick = () => { this.app.audio.init(); this.showRecords(() => this.showTitle(hasSave)); };
   }
   contLabel() {
@@ -222,7 +225,7 @@ export class UI {
       <button class="big-btn green" data-a="cont" style="width:100%">▶ Lanjutkan</button>
       <button class="big-btn ghost" data-a="set" style="width:100%;margin-top:8px">⚙ Pengaturan</button>
       ${this.feedbackBtn()}
-      <button class="big-btn ghost" data-a="quit" style="width:100%;margin-top:8px">💾 Simpan & Keluar ke Menu</button>`, { cls: 'sheet card' });
+      <button class="big-btn ghost" data-a="quit" style="width:100%;margin-top:8px">${s.mode === 'tantangan' ? '🏠 Keluar dari Tantangan' : '💾 Simpan & Keluar ke Menu'}</button>`, { cls: 'sheet card' });
     el.querySelector('[data-a="cont"]').onclick = () => { this.close(); };
     el.querySelector('[data-a="set"]').onclick = () => this.showSettings(() => this.showPause());
     el.querySelector('[data-a="quit"]').onclick = () => this.askQuitToMenu();
@@ -277,7 +280,9 @@ export class UI {
       <div class="slider"><span>🔊 Efek suara</span><input type="range" min="0" max="100" data-v="sfxVol" value="${v('sfxVol', 0.8)}"></div>
       <div class="slider"><span>🌧️ Suasana</span><input type="range" min="0" max="100" data-v="ambVol" value="${v('ambVol', 0.6)}"></div>
       <div class="switch"><span>📳 Getar</span><input type="checkbox" id="sVib" ${st.vib !== false ? 'checked' : ''}></div>
-      <div class="switch"><span>🪶 Mode ringan <small style="display:block;font-weight:600;opacity:.7">Kurangi uap, partikel & animasi latar untuk HP lama</small></span><input type="checkbox" id="sLite" ${st.lite ? 'checked' : ''}></div>`;
+      <div class="switch"><span>🪶 Mode ringan <small style="display:block;font-weight:600;opacity:.7">Kurangi uap, partikel & animasi latar untuk HP lama</small></span><input type="checkbox" id="sLite" ${st.lite ? 'checked' : ''}></div>
+      ${this.app.slot === 'main' ? `<div class="switch"><span>🏷️ Nama warkop <small style="display:block;font-weight:600;opacity:.7">${esc(this.s.warkopName || 'Mampir Dulu!')}</small></span><button class="chip btn" id="sName">Ganti</button></div>` : ''}
+      <button class="rekam-link" id="sRekam">🎬 Mode Rekam</button>`;
   }
   bindSettings(root) {
     const st = this.s.settings;
@@ -287,6 +292,8 @@ export class UI {
       if (inp.dataset.v !== 'musicVol') this.app.audio.play(inp.dataset.v === 'sfxVol' ? 'coin' : 'tap');
     });
     const vb = root.querySelector('#sVib'); if (vb) vb.onchange = (e) => { st.vib = e.target.checked; this.app.save(); };
+    const nm = root.querySelector('#sName'); if (nm) nm.onclick = () => { const back = this.onClose; this.onClose = null; this.askName(() => { this.showSettings(back); }, true, true); };
+    const rk = root.querySelector('#sRekam'); if (rk) rk.onclick = () => { this.app.audio.play('page'); const back = this.onClose; this.onClose = null; this.showRekam(() => this.showSettings(back)); };
     const lt = root.querySelector('#sLite'); if (lt) lt.onchange = (e) => { st.lite = e.target.checked; this.app.applyAudioSettings(); this.app.save(); track('lite_mode', { on: st.lite }); };
   }
   showSettings(back) {
@@ -306,7 +313,7 @@ export class UI {
       const el = this.open(`<div class="slide"><div class="emo">${e}</div><h2>${t}</h2><p>${p}</p>
         <div class="dots">${slides.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
         <button class="big-btn" data-a="next">${i < slides.length - 1 ? 'Lanjut' : 'Ke Pasar Subuh!'}</button></div>`, { cls: 'sheet card' });
-      el.querySelector('[data-a="next"]').onclick = () => { this.app.audio.play('page'); i++; if (i < slides.length) render(); else this.showPasar(); };
+      el.querySelector('[data-a="next"]').onclick = () => { this.app.audio.play('page'); i++; if (i < slides.length) render(); else this.askName(() => this.showPasar(), false); };
     };
     render();
   }
@@ -536,11 +543,12 @@ export class UI {
   showSummary() {
     const s = this.s, L = s.lastSummary;
     const nu = G.nextUpgrade(s);
-    const final = s.canWin || s.lose || !!s.replay;
+    const final = s.canWin || s.lose || !!s.replay || s.mode === 'tantangan';
     const GL = G.goal(s), B = G.bab(s);
     const stars = L.stars || 1;
     const el = this.open(`
-      <h2>🌙 Tutup Warung · Hari ${L.day}${s.replay ? ' (ulang)' : ''}</h2><div class="muted">${G.dateLabel(L.day)} · ${L.served} pembeli dilayani${L.fast ? `, ${L.fast} dengan cepat` : ''}</div>
+      <h2>${s.mode === 'tantangan' ? '🏆 Tantangan Selesai' : `🌙 Tutup Warung · Hari ${L.day}${s.replay ? ' (ulang)' : ''}`}</h2><div class="muted">${esc(s.warkopName || 'Mampir Dulu!')} · ${s.mode === 'tantangan' ? esc(G.challengeOf(s.challenge.date).title) : G.dateLabel(L.day)} · ${L.served} pembeli dilayani${L.fast ? `, ${L.fast} dengan cepat` : ''}</div>
+      ${s.mode === 'tantangan' ? this.challengeResultHTML(s, L) : ''}
       <div class="box">
         <div class="stat"><span>Penjualan</span><span>${rp(L.revenue - L.ojekRev - L.borRev)}</span></div>
         ${L.ojekRev ? `<div class="stat"><span>OjekKu (setelah komisi 20%)</span><span>${rp(L.ojekRev)}</span></div>` : ''}
@@ -556,7 +564,7 @@ export class UI {
         ${(L.crit || []).map(c => `<div class="crit ${c.ok ? 'ok' : ''}">${c.ok ? '✓' : '·'} ${c.text}</div>`).join('')}
         ${s.replay && L.prevStars ? `<div class="muted" style="text-align:center">Sebelumnya ${'★'.repeat(L.prevStars)}${'☆'.repeat(3 - L.prevStars)}${stars > L.prevStars ? ' · <b style="color:#2e7d32">naik!</b>' : ''}</div>` : ''}
         ${L.newProfitRec ? `<div class="rec-new">🏆 Rekor baru: untung harian terbaik!</div>` : ''}${L.newServedRec ? `<div class="rec-new">🏆 Rekor baru: pembeli terbanyak sehari (${L.served})!</div>` : ''}</div>
-      ${s.mode === 'bebas' || s.replay ? `<div class="box"><div class="stat"><span>Saldo</span><b>${rp(L.saldo)}</b></div></div>` : `<div class="kiosk-progress"><span style="width:0%" id="kp"></span><em>Saldo ${rp(L.saldo)} / ${rp(GL.target)} · ${B.goalShort}</em></div>`}
+      ${s.mode === 'tantangan' ? '' : s.mode === 'bebas' || s.replay ? `<div class="box"><div class="stat"><span>Saldo</span><b>${rp(L.saldo)}</b></div></div>` : `<div class="kiosk-progress"><span style="width:0%" id="kp"></span><em>Saldo ${rp(L.saldo)} / ${rp(GL.target)} · ${B.goalShort}</em></div>`}
       <div class="box">
         ${L.missions.map(m => `<div class="row between" style="font-size:13px;font-weight:800;padding:2px 0"><span>${m.done ? '✅' : '⬜'} ${m.text}</span><span>${m.done ? '+' + rp(m.reward) : ''}</span></div>`).join('')}
       </div>
@@ -573,7 +581,8 @@ export class UI {
       ${final ? '' : `<div class="teaser">${L.teaser || 'Besok hari baru. Pembeli baru, cerita baru.'}</div>`}
       ${!final && nu ? `<div class="box"><b>🔧 Upgrade berikutnya: ${nu.name}</b><p class="muted" style="margin:2px 0">${nu.desc}</p><b>${s.saldo >= nu.cost ? '✅ Saldo cukup! Beli di pasar besok.' : `Kurang ${rp(nu.cost - s.saldo)} lagi`}</b></div>` : ''}
       <div class="footer">
-        ${s.replay ? `<button class="big-btn green" data-a="endrep">Selesai, kembali ke permainan utama</button>`
+        ${s.mode === 'tantangan' ? `<button class="big-btn green pulse" data-a="chshare">📸 Tantang Teman</button><div style="height:8px"></div><div class="row" style="gap:8px"><button class="big-btn ghost" data-a="chagain" style="flex:1">🔁 Coba Lagi</button><button class="big-btn ghost" data-a="menu" style="flex:1">🏠 Menu Utama</button></div>`
+          : s.replay ? `<button class="big-btn green" data-a="endrep">Selesai, kembali ke permainan utama</button>`
           : s.canWin ? `<button class="big-btn green pulse" data-a="win">${(s.babak || 1) === 1 ? '🔑 Sewa Kios Sekarang!' : '🌙 Wujudkan Warkop 24 Jam!'}</button><div style="height:8px"></div><button class="big-btn ghost" data-a="share">Bagikan kartu hari ini</button>`
           : s.lose ? `<button class="big-btn" data-a="next">Lihat Akhir Cerita</button>`
           : `<button class="big-btn green pulse" data-a="next">Lanjut ke Hari Berikutnya →</button><div style="height:8px"></div><div class="row" style="gap:8px"><button class="big-btn ghost" data-a="share" style="flex:1">📸 Bagikan Hasil</button><button class="big-btn ghost" data-a="menu" style="flex:1">🏠 Menu Utama</button></div>`}
@@ -588,6 +597,8 @@ export class UI {
     const nx = el.querySelector('[data-a="next"]'); if (nx) nx.onclick = () => { if (L.day === 1 && !final) this.maybeInstallPrompt(() => this.app.nextDay()); else this.app.nextDay(); };
     const w = el.querySelector('[data-a="win"]'); if (w) w.onclick = () => { track('game_win', { babak: s.babak || 1, day: s.day, saldo: Math.round(s.saldo) }); this.app.finishBabak(); this.showEnd(); };
     const sh = el.querySelector('[data-a="share"]'); if (sh) sh.onclick = () => this.showShare(() => this.showSummary());
+    const cs = el.querySelector('[data-a="chshare"]'); if (cs) cs.onclick = () => this.showShare(() => this.showSummary());
+    const ca = el.querySelector('[data-a="chagain"]'); if (ca) ca.onclick = () => this.app.startChallenge(s.challenge.date);
   }
 
   showEnd() {
@@ -699,18 +710,99 @@ export class UI {
     render();
   }
 
+  // ---------------- Nama warkop ----------------
+  askName(after, existing, rename) {
+    const s = this.s, cur = s.warkopName || '';
+    const sugg = ['Warkop Sebelah Kos', 'Kopi Tanggal Tua', 'Warkop Begadang', 'Mi & Kopi Mas Bro'];
+    const el = this.open(`<div class="name-sheet"><div class="emo">🏷️</div><h2>${existing && !rename ? 'Warkopmu belum punya nama!' : 'Beri nama warkopmu'}</h2>
+      <p class="muted">Namanya dipasang di papan warung, ringkasan harian, dan kartu story.</p>
+      <input id="wName" maxlength="18" placeholder="Mampir Dulu!" value="${esc(cur)}" autocomplete="off" enterkeyhint="done">
+      <div class="name-sugg">${sugg.map(n => `<button class="chip btn" data-n="${n}">${n}</button>`).join('')}</div>
+      <div class="row" style="gap:8px;margin-top:12px"><button class="big-btn ghost" data-a="skip" style="flex:1">${rename ? 'Batal' : 'Lewati'}</button><button class="big-btn green" data-a="ok" style="flex:1">Pasang Papan</button></div></div>`, { cls: 'sheet card' });
+    const inp = el.querySelector('#wName');
+    el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { inp.value = b.dataset.n; this.app.audio.play('tap'); });
+    const done = (name) => { s.namedAsked = true; if (name !== undefined) s.warkopName = name; this.app.save(); this.close(); after && after(); };
+    el.querySelector('[data-a="ok"]').onclick = () => {
+      const n = G.cleanName(inp.value); if (!n) { this.toast('Tulis namanya dulu ya', 'warn', 2); return; }
+      this.app.audio.play('kaching'); track('warkop_named', { len: n.length, existing: !!existing, rename: !!rename, skipped: false }); done(n);
+    };
+    el.querySelector('[data-a="skip"]').onclick = () => { this.app.audio.play('tap'); if (!rename) track('warkop_named', { skipped: true, existing: !!existing }); done(rename ? undefined : null); };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') el.querySelector('[data-a="ok"]').click(); };
+  }
+  // ---------------- Tantangan Harian ----------------
+  showChallenge(friend, back) {
+    const today = this.app.today(), date = friend?.date || today;
+    const ch = G.challengeOf(date), best = this.app.chBest(date), isToday = date === today;
+    const el = this.open(`<button class="close">✕</button><div class="ch-sheet">
+      <div class="ch-badge">🏆 TANTANGAN HARIAN</div>
+      <div class="muted">${isToday ? 'Hari ini' : 'Tantangan tanggal'} · ${idDate(date)}</div>
+      <h2>${ch.title}</h2><p>${ch.desc}</p>
+      ${friend && friend.skor ? `<div class="box ch-friend"><b>${friend.dari ? esc(friend.dari) : 'Temanmu'} menantangmu!</b><div>Untungnya ${money(friend.skor)}. Bisa lebih?</div></div>` : ''}
+      <div class="box">
+        <div class="stat"><span>Aturan</span><span>1 hari jualan, modal & stok sama</span></div>
+        <div class="stat"><span>Skor</span><span>Untung hari itu</span></div>
+        <div class="stat"><span>Skor terbaikmu</span><b>${best && best.best != null ? money(best.best) : 'Belum main'}</b></div>
+        ${best ? `<div class="stat"><span>Percobaan</span><span>${best.tries}x</span></div>` : ''}
+      </div>
+      <p class="muted">Semua pemain dapat warung, cuaca, dan pembeli yang sama di tanggal ini. Permainan utamamu tidak terpengaruh.</p>
+      <button class="big-btn green pulse" data-a="go" style="width:100%">▶ Mainkan Tantangan</button></div>`, { cls: 'sheet card', onClose: back });
+    el.querySelector('[data-a="go"]').onclick = () => { this.onClose = null; this.app.audio.init(); this.app.startChallenge(date); };
+  }
+  challengeResultHTML(s, L) {
+    const f = this.app.friend && this.app.friend.date === s.challenge.date && this.app.friend.skor ? this.app.friend : null;
+    return `<div class="box ch-result"><div class="ch-score-l">Skor tantangan (untung hari ini)</div><div class="ch-score">${money(L.profit)}</div>
+      ${L.chNew && L.chTries > 1 ? '<div class="rec-new">🏆 Skor terbaik baru!</div>' : ''}
+      <div class="stat"><span>Terbaikmu di tanggal ini</span><b>${money(L.chBest ?? L.profit)}</b></div>
+      ${f ? `<div class="stat"><span>${esc(f.dari || 'Temanmu')}</span><b>${money(f.skor)}</b></div><div class="${L.profit > f.skor ? 'rec-new' : 'muted'}" style="text-align:center">${L.profit > f.skor ? 'Kamu menang! Kirim balik tantangannya.' : 'Belum terkejar. Coba lagi?'}</div>` : ''}</div>`;
+  }
+  // ---------------- Mode Rekam ----------------
+  showRekam(back) {
+    const el = this.open(`<button class="close">✕</button><h2>🎬 Mode Rekam</h2>
+      <p class="muted">Untuk bikin konten. Layar tanpa angka dan tombol, warung langsung di jam ramai dan dimainkan otomatis.</p>
+      <div class="box"><b>Cara pakai</b><p class="muted" style="margin:4px 0">1. Nyalakan perekam layar HP.<br>2. Pilih latar di bawah.<br>3. Setelah hitungan 3-2-1, rekam 15–20 detik.<br>4. Tekan tombol Kembali di HP (atau Esc) untuk keluar.</p></div>
+      <div class="row" style="gap:8px"><button class="big-btn" data-b="1" style="flex:1">🏠 Teras Kos</button><button class="big-btn teal" data-b="2" style="flex:1">🏪 Kios Gang</button></div>
+      <p class="muted" style="text-align:center">Permainan utamamu tidak berubah.</p>`, { cls: 'sheet card', onClose: back });
+    el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { this.onClose = null; this.app.audio.init(); this.app.startRekam(+b.dataset.b); });
+  }
+  rekamCountdown(done) {
+    clearTimeout(this.cdT); let el = $('#rekamCd');
+    if (!done) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'rekamCd'; $('#stage').appendChild(el); }
+    let n = 3;
+    const tick = () => {
+      if (n === 0) { el.remove(); done(); return; }
+      el.innerHTML = `<b>${n}</b><small>Kembali / Esc untuk keluar</small>`;
+      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+      this.app.audio.play('tap'); n--; this.cdT = setTimeout(tick, 900);
+    };
+    tick();
+  }
+
   // ---------------- Kartu bagikan ----------------
   async showShare(back) {
-    const s = this.s;
+    const s = this.s, isCh = s.mode === 'tantangan' && s.challenge;
     const cv = makeShareCard(s);
     const url = cv.toDataURL('image/png');
-    const el = this.open(`<button class="close">✕</button><h2>📸 Kartu Story</h2><p class="muted">Simpan atau bagikan ke Story kamu.</p><img class="share-prev" src="${url}" alt="kartu">
-      <div class="row" style="gap:8px"><button class="big-btn teal" data-a="share" style="flex:1">Bagikan</button><a class="big-btn ghost" style="flex:1;text-align:center;text-decoration:none" download="mampir-dulu-hari-${s.day}.png" href="${url}">Simpan</a></div>`, { cls: 'sheet card', onClose: back });
+    const site = D.CONFIG.siteUrl || (location.origin + location.pathname).replace(/\/$/, '');
+    const name = s.warkopName || 'Mampir Dulu!';
+    const link = isCh ? `${site}/?tantangan=${s.challenge.date}&skor=${Math.round(s.lastSummary?.profit || 0)}${s.warkopName ? '&dari=' + encodeURIComponent(s.warkopName) : ''}` : site;
+    const text = isCh ? `Tantangan Harian Mampir Dulu!: untung ${money(s.lastSummary?.profit || 0)} dalam sehari. Bisa lebih dari aku? Coba tantangan yang sama: ${link}`
+      : `${name} sudah buka hari ke-${s.lastSummary?.day || s.day}, saldo ${money(s.saldo)}. Bisa lebih dari aku? Main gratis: ${link}`;
+    const kind = isCh ? 'challenge' : 'progress';
+    const el = this.open(`<button class="close">✕</button><h2>📸 ${isCh ? 'Tantang Teman' : 'Kartu Story'}</h2><p class="muted">${isCh ? 'Kirim kartunya, lalu tempel tautan supaya temanmu main tantangan yang sama.' : 'Simpan atau bagikan ke Story kamu.'}</p><img class="share-prev" src="${url}" alt="kartu">
+      <div class="row" style="gap:8px"><button class="big-btn teal" data-a="share" style="flex:1">Bagikan</button><a class="big-btn ghost" data-a="save" style="flex:1;text-align:center;text-decoration:none" download="mampir-dulu-${isCh ? 'tantangan-' + s.challenge.date : 'hari-' + s.day}.png" href="${url}">Simpan</a></div>
+      ${isCh ? `<button class="big-btn ghost" data-a="copy" style="width:100%;margin-top:8px">🔗 Salin Tautan Tantangan</button>` : ''}`, { cls: 'sheet card', onClose: back });
+    el.querySelector('[data-a="save"]').addEventListener('click', () => track('share_card', { kind, method: 'save' }));
+    const cp = el.querySelector('[data-a="copy"]'); if (cp) cp.onclick = async () => {
+      try { await navigator.clipboard.writeText(text); this.toast('Tautan tersalin. Tempel di chat atau stiker tautan story.', 'good', 3); } catch (e) { prompt('Salin tautan ini:', link); }
+      track('share_card', { kind, method: 'copy' });
+    };
     el.querySelector('[data-a="share"]').onclick = async () => {
       try {
         const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
         const file = new File([blob], 'mampir-dulu.png', { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Mampir Dulu!', text: `Warkopku sudah hari ke-${s.day}! Kamu bisa kumpulkan sejuta? ${location.origin + location.pathname}` });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { track('share_card', { kind, method: 'share' }); await navigator.share({ files: [file], title: 'Mampir Dulu!', text }); }
+        else if (navigator.share) { track('share_card', { kind, method: 'share_text' }); await navigator.share({ title: 'Mampir Dulu!', text }); }
         else this.toast('Perangkat ini belum bisa langsung bagikan. Pakai tombol Simpan ya.', 'warn', 3.2);
       } catch (e) { /* dibatalkan */ }
     };
@@ -718,43 +810,78 @@ export class UI {
 }
 
 function set(sel, txt) { const el = $(sel); if (el && el.textContent !== txt) el.textContent = txt; }
+function esc(t) { return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function money(n) { n = Math.round(n || 0); return (n < 0 ? '−' : '') + rp(Math.abs(n)); }
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+function idDate(d) { const [y, m, dd] = d.split('-').map(Number); return `${dd} ${BULAN[m - 1] || ''} ${y}`; }
 function weatherHint(w) { return { cerah: 'Pembeli normal', panas: 'Es teh laris', mendung: 'Kopi & gorengan naik', hujan: 'Gorengan & kopi laris, sepi', hujanDeras: 'Sepi, tapi ojol rame' }[w]; }
 
+// Kartu story 9:16 (1080×1920): nama warkop, saldo, bintang, gelar, ajakan & alamat game
 export function makeShareCard(s) {
-  const W = 1080, H = 1920;
+  const W = 1080, H = 1920, isCh = s.mode === 'tantangan' && s.challenge;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#ff9a5a'); g.addColorStop(0.5, '#e2553a'); g.addColorStop(1, '#5b1f3c'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  // pola
+  const g = x.createLinearGradient(0, 0, 0, H);
+  if (isCh) { g.addColorStop(0, '#3b2a6b'); g.addColorStop(0.5, '#c2506a'); g.addColorStop(1, '#ff9a5a'); }
+  else { g.addColorStop(0, '#ff9a5a'); g.addColorStop(0.5, '#e2553a'); g.addColorStop(1, '#5b1f3c'); }
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.globalAlpha = 0.08; x.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { x.beginPath(); x.arc((i * 263) % W, (i * 419) % H, 30 + (i % 5) * 12, 0, Math.PI * 2); x.fill(); } x.globalAlpha = 1;
   x.textAlign = 'center';
-  x.save(); x.translate(W / 2, 250); x.rotate(-0.06);
-  x.font = '900 150px system-ui'; x.lineWidth = 22; x.strokeStyle = '#7a2412'; x.strokeText('Mampir', 0, 0); x.strokeText('Dulu!', 0, 150); x.fillStyle = '#fff'; x.fillText('Mampir', 0, 0); x.fillText('Dulu!', 0, 150);
+  // logo kecil
+  x.save(); x.translate(W / 2, 150); x.rotate(-0.05);
+  x.font = '900 96px system-ui'; x.lineWidth = 16; x.strokeStyle = '#7a2412'; x.strokeText('Mampir Dulu!', 0, 0); x.fillStyle = '#fff'; x.fillText('Mampir Dulu!', 0, 0);
   x.restore();
-  x.fillStyle = 'rgba(255,255,255,.9)'; x.font = '800 40px system-ui'; x.fillText('SIMULATOR WARKOP', W / 2, 470);
+  x.fillStyle = 'rgba(255,255,255,.9)'; x.font = '800 34px system-ui'; x.fillText(isCh ? '🏆 TANTANGAN HARIAN · ' + idDate(s.challenge.date).toUpperCase() : 'SIMULATOR WARKOP', W / 2, 235);
+  // papan nama warkop
+  const name = (s.warkopName || 'Mampir Dulu!').toUpperCase();
+  x.save(); x.translate(W / 2, 380); x.rotate(-0.02);
+  x.fillStyle = 'rgba(0,0,0,.25)'; roundRect(x, -420, -82, 840, 170, 26); x.fill();
+  x.fillStyle = '#7a4626'; x.fillRect(-360, -150, 14, 80); x.fillRect(346, -150, 14, 80);
+  x.fillStyle = '#c0392b'; roundRect(x, -430, -95, 860, 170, 26); x.fill();
+  x.strokeStyle = '#ffce54'; x.lineWidth = 6; roundRect(x, -410, -77, 820, 134, 18); x.stroke();
+  let fs = 92; x.font = `900 ${fs}px system-ui`; while (fs > 40 && x.measureText(name).width > 760) { fs -= 2; x.font = `900 ${fs}px system-ui`; }
+  x.fillStyle = '#fff8e7'; x.fillText(name, 0, 18 + fs * 0.12);
+  x.restore();
   // ilustrasi
-  x.save(); x.translate(W / 2, 760);
+  x.save(); x.translate(W / 2, 700);
   x.fillStyle = 'rgba(255,255,255,.15)'; x.beginPath(); x.ellipse(0, 60, 380, 70, 0, 0, Math.PI * 2); x.fill();
   x.save(); x.translate(-200, 20); x.scale(5, 5); drawBowl(x, { style: 'goreng', telur: true, cabai: 1, kornet: false }, 0.3, true); x.restore();
   x.save(); x.translate(200, 70); x.scale(5.5, 5.5); drawGlass(x, 'kopiSusu', null, 1, 0.3); x.restore();
   x.save(); x.translate(0, 110); x.scale(4, 4); drawGorengan(x, 'bakwan', 1, 100, 0.5); x.restore();
-  x.save(); x.translate(310, -120); x.scale(3, 3); drawCat(x, 0, 0, 1, 0, true); x.restore();
+  x.save(); x.translate(320, -110); x.scale(3, 3); drawCat(x, 0, 0, 1, 0, true); x.restore();
   x.restore();
-  // panel statistik
-  const found = Object.keys(D.RECIPES).filter(k => s.recipes[k]).length;
-  x.fillStyle = '#fff8ec'; roundRect(x, 90, 980, W - 180, 640, 50); x.fill();
-  x.fillStyle = '#4e342e'; x.font = '900 54px system-ui';
-  x.fillText(s.ended === 'menang' ? '🔑 Kios di ujung gang jadi milikku!' : `Hari ke-${s.lastSummary?.day || s.day} di teras kos`, W / 2, 1080);
-  x.fillStyle = '#e2553a'; x.font = '900 46px system-ui'; x.fillText(`“${G.title(s)}”`, W / 2, 1160);
-  const stats = [['💰 Saldo', 'Rp' + G.fmt(s.saldo)], ['📈 Total untung', 'Rp' + G.fmt(s.totals.profit)], ['📖 Resep rahasia', `${found}/6`], ['🧑‍🤝‍🧑 Pembeli', String(s.totals.served)], ['⚡ Combo terbaik', 'x' + s.totals.bestCombo]];
-  x.font = '800 44px system-ui';
-  stats.forEach(([a, b], i) => { const y = 1260 + i * 72; x.textAlign = 'left'; x.fillStyle = '#6d4c41'; x.fillText(a, 160, y); x.textAlign = 'right'; x.fillStyle = '#2b1d16'; x.fillText(b, W - 160, y); });
-  // progres kios
-  x.fillStyle = '#efe0c9'; roundRect(x, 160, 1640, W - 320, 40, 20); x.fill();
-  x.fillStyle = '#43a047'; roundRect(x, 160, 1640, (W - 320) * Math.min(1, s.saldo / G.goal(s).target), 40, 20); x.fill();
-  x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '900 46px system-ui';
-  x.fillText('Bisa kalahkan aku? Main gratis di:', W / 2, 1770);
-  x.font = '800 38px system-ui'; x.fillStyle = '#ffe9a8'; x.fillText((location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, ''), W / 2, 1830);
+  // panel
+  x.fillStyle = '#fff8ec'; roundRect(x, 90, 900, W - 180, 760, 50); x.fill();
+  const L = s.lastSummary || {};
+  const totalStars = Object.values(s.records?.days || {}).reduce((a, d) => a + (d.stars || 0), 0);
+  const found = Object.keys(D.RECIPES).filter(k => s.recipes[k]).length, recTotal = Object.keys(D.RECIPES).length;
+  x.fillStyle = '#6d4c41'; x.font = '800 40px system-ui';
+  if (isCh) {
+    const ch = G.challengeOf(s.challenge.date);
+    x.fillText(ch.title, W / 2, 990);
+    x.fillStyle = '#8d6e63'; x.font = '800 34px system-ui'; x.fillText('Untung dalam satu hari', W / 2, 1060);
+    x.fillStyle = (L.profit || 0) >= 0 ? '#2e7d32' : '#c62828'; x.font = '900 120px system-ui'; x.fillText(money(L.profit), W / 2, 1185);
+    x.fillStyle = '#ffb300'; x.font = '900 70px system-ui'; x.fillText('★'.repeat(L.stars || 1) + '☆'.repeat(3 - (L.stars || 1)), W / 2, 1275);
+    const st = [['🧑‍🤝‍🧑 Pembeli dilayani', String(L.served || 0)], ['⚡ Combo terbaik', 'x' + (L.bestCombo || 0)], ['😠 Pembeli kabur', String(L.angry || 0)]];
+    x.font = '800 42px system-ui';
+    st.forEach(([a, b], i) => { const y = 1380 + i * 74; x.textAlign = 'left'; x.fillStyle = '#6d4c41'; x.fillText(a, 160, y); x.textAlign = 'right'; x.fillStyle = '#2b1d16'; x.fillText(b, W - 160, y); });
+  } else {
+    const bab = s.babak || 1;
+    x.fillText(s.ended === 'menang' ? (bab === 1 ? '🔑 Kios di ujung gang jadi milikku!' : '🌙 Warkop 24 jam terwujud!') : `Hari ke-${L.day || s.day} · ${bab === 1 ? 'Teras Kos' : 'Kios Depan Gang'}`, W / 2, 990);
+    x.fillStyle = '#8d6e63'; x.font = '800 34px system-ui'; x.fillText('Saldo warung', W / 2, 1060);
+    x.fillStyle = '#2b1d16'; x.font = '900 120px system-ui'; x.fillText(money(s.saldo), W / 2, 1185);
+    x.fillStyle = '#e2553a'; x.font = '900 48px system-ui'; x.fillText(`“${G.title(s)}”`, W / 2, 1265);
+    const st = [['⭐ Bintang terkumpul', String(totalStars)], ['🧑‍🤝‍🧑 Pembeli dilayani', String(s.totals.served)], ['📖 Resep rahasia', `${found}/${recTotal}`]];
+    x.font = '800 42px system-ui';
+    st.forEach(([a, b], i) => { const y = 1380 + i * 74; x.textAlign = 'left'; x.fillStyle = '#6d4c41'; x.fillText(a, 160, y); x.textAlign = 'right'; x.fillStyle = '#2b1d16'; x.fillText(b, W - 160, y); });
+  }
+  x.textAlign = 'center';
+  // ajakan
+  x.fillStyle = '#fff'; x.font = '900 78px system-ui'; x.lineWidth = 12; x.strokeStyle = 'rgba(90,20,30,.5)';
+  x.strokeText('Bisa lebih dari aku?', W / 2, 1760); x.fillText('Bisa lebih dari aku?', W / 2, 1760);
+  const host = (D.CONFIG.siteUrl || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '');
+  x.fillStyle = '#ffe9a8'; x.font = '800 40px system-ui';
+  x.fillText(isCh ? `${host} → 🏆 Tantangan Harian` : `Main gratis di ${host}`, W / 2, 1840);
   return c;
 }
 function roundRect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
@@ -773,7 +900,7 @@ function ticketIcon() {
 }
 
 // Lukisan layar judul: gerobak warkop senja, uap, lampu, kucing, motor lewat
-function drawTitleArt(x, w, h, t) {
+export function drawTitleArt(x, w, h, t) {
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b1d4a'); g.addColorStop(0.45, '#c2506a'); g.addColorStop(0.75, '#ff9a5a'); g.addColorStop(1, '#ffcf7a');
   x.fillStyle = g; x.fillRect(0, 0, w, h);
   // sinar berputar

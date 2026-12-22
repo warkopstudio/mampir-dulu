@@ -207,3 +207,24 @@ input.code { width: 100%; padding: 10px; border-radius: 10px; border: 2px solid 
 #confirm .row { display: flex; gap: 8px; }
 #confirm .row .big-btn { flex: 1; }
 @keyframes pop { from { transform: scale(.85); opacity: 0; } }
+
+/* v1.4.0: nama warkop, tantangan harian, mode rekam */
+.name-sheet { text-align: center; }
+.name-sheet .emo { font-size: 52px; margin: 4px 0; }
+.name-sheet input { width: 100%; box-sizing: border-box; font: 900 20px system-ui; text-align: center; padding: 12px; border-radius: 14px; border: 3px solid #e2553a; background: #fffdf7; color: var(--brown); margin: 8px 0 6px; }
+.name-sugg { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.name-sugg .chip { font-size: 12px; padding: 6px 10px; }
+.ch-sheet { text-align: center; }
+.ch-sheet h2 { margin: 6px 0 2px; }
+.ch-sheet .stat span:last-child { text-align: right; }
+.ch-badge { display: inline-block; background: linear-gradient(135deg, #3b2a6b, #c2506a); color: #fff; font-weight: 900; font-size: 12px; letter-spacing: .08em; padding: 5px 12px; border-radius: 999px; margin-bottom: 4px; }
+.box.ch-friend { background: linear-gradient(135deg, #fff3c4, #ffe0b2); border: 2px dashed #ffb300; }
+.box.ch-result { background: linear-gradient(180deg, #f3e5f5, #fff); text-align: center; }
+.ch-score-l { font-size: 12px; font-weight: 800; color: #8d6e63; }
+.ch-score { font-size: 34px; font-weight: 900; color: #4a148c; margin: 2px 0 6px; }
+.rekam-link { display: block; margin: 14px auto 0; background: none; border: 0; color: #a1887f; font: 700 11.5px system-ui; opacity: .75; cursor: pointer; }
+body.rekam #hud, body.rekam #toasts, body.rekam #ojekStack { display: none !important; }
+#rekamCd { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(20, 10, 30, .45); color: #fff; z-index: 60; pointer-events: none; }
+#rekamCd b { font: 900 120px system-ui; text-shadow: 0 6px 20px rgba(0,0,0,.4); }
+#rekamCd small { font: 800 14px system-ui; opacity: .85; }
+#rekamCd.pop b { animation: pop .5s ease-out; }

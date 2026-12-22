@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><body style="margin:0">
+<canvas id="c" width="1200" height="630"></canvas>
+<script type="module">
+// Sampul pratinjau tautan (og:image) 1200×630, digambar dengan kode
+import { drawTitleArt } from '../js/ui.js';
+import { drawCat } from '../js/art.js';
+const c = document.getElementById('c'), x = c.getContext('2d');
+const g = x.createLinearGradient(0, 0, 1200, 630); g.addColorStop(0, '#2b1d4a'); g.addColorStop(0.55, '#c2506a'); g.addColorStop(1, '#ff9a5a');
+x.fillStyle = g; x.fillRect(0, 0, 1200, 630);
+// adegan gerobak di kanan
+const a = document.createElement('canvas'); a.width = 520; a.height = 630; drawTitleArt(a.getContext('2d'), 520, 630, 2.2);
+x.save(); x.beginPath(); x.moveTo(690, 0); x.lineTo(1200, 0); x.lineTo(1200, 630); x.lineTo(610, 630); x.closePath(); x.clip(); x.drawImage(a, 559, -146, 520 * 1.35, 630 * 1.35); x.restore();
+x.strokeStyle = '#ffce54'; x.lineWidth = 8; x.beginPath(); x.moveTo(690, 0); x.lineTo(610, 630); x.stroke();
+// teks kiri
+x.textAlign = 'left';
+x.save(); x.translate(60, 205); x.rotate(-0.05);
+x.font = '900 118px system-ui'; x.lineWidth = 18; x.strokeStyle = '#7a2412'; x.lineJoin = 'round';
+x.strokeText('Mampir', 0, 0); x.strokeText('Dulu!', 0, 112); x.fillStyle = '#fff'; x.fillText('Mampir', 0, 0); x.fillStyle = '#ffd54a'; x.fillText('Dulu!', 0, 112);
+x.restore();
+x.fillStyle = '#fff'; x.font = '900 34px system-ui'; x.fillText('SIMULATOR WARKOP', 66, 395);
+x.fillStyle = 'rgba(255,255,255,.92)'; x.font = '700 28px system-ui';
+x.fillText('Rebus mi, goreng bakwan, seduh kopi.', 66, 445);
+x.fillText('Dari teras kos ke kios depan gang.', 66, 482);
+x.fillStyle = '#ffce54'; const bw = 360; x.beginPath(); x.roundRect(66, 520, bw, 62, 31); x.fill();
+x.fillStyle = '#7a2412'; x.font = '900 28px system-ui'; x.textAlign = 'center'; x.fillText('▶ Main gratis di browser', 66 + bw / 2, 561);
+document.title = 'done';
+</script></body></html>

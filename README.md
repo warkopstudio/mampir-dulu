@@ -1,4 +1,4 @@
-# Mampir Dulu! — Simulator Warkop (v1.3.1, versi uji)
+# Mampir Dulu! — Simulator Warkop (v1.4.0)
 
 Game simulator warkop 2D untuk HP (web, bisa dipasang sebagai aplikasi/PWA). Kamu anak kos yang membuka warkop kecil di teras. Rebus mi, goreng bakwan, seduh kopi, layani pembeli, belanja di pasar subuh, dan kumpulkan **Rp1.000.000 dalam 14 hari** untuk menyewa kios di ujung gang.
 
@@ -45,7 +45,26 @@ Buka `js/data.js`, cari `export const CODES`, lalu tambah baris, misalnya:
 ```js
 GAJIANLAGI: { type: 'cash', amount: 20000, msg: 'Bonus Rp20.000 masuk!' },
 ```
-Jenis kode: `recipe` (buka resep, `id` = nama resep), `cash` (`amount`), `item` (`item` + `q`). Kode contoh bawaan: `MAMPIRDULU` (Kopi Susu Aren Teras) dan `TANGGALTUA` (Es Teh Tarik Kos).
+Jenis kode: `recipe` (buka resep, `id` = nama resep), `cash` (`amount`), `item` (`item` + `q`). Kode contoh bawaan: `MAMPIRDULU` (Kopi Susu Aren Teras) dan `TANGGALTUA` (Es Teh Tarik Kos). Kode rahasia `MEONGRT` (Rp20.000) hanya didapat dari Pak RT yang tidur di meja (ketuk 5 kali); pengaturannya di `CATNAP`.
+
+## Menambah pembeli tamu (nama dari komentar IG)
+Buka `js/data.js`, cari `export const GUESTS = [` lalu tambah satu baris per tamu di dalam kurung:
+```js
+{ id: 'tamu1', name: 'Kak Nadia', from: '@akun_ig', type: 'mahasiswa', fav: ['mi:nyemek:t1:c1:k0', 'dr:esTeh'], line: 'Nyemek pedas, es tehnya jumbo ya!' },
+```
+- `id` unik, `name` nama yang tampil, `from` hanya catatan (tidak tampil), `line` kalimat saat datang.
+- `type`: ojol, pelajar, mahasiswa, pekerja, ibu, kantoran.
+- `fav` (pesanan kesukaan, boleh dikosongkan `[]`): mi `mi:GAYA:t1|t0:cJUMLAHCABAI:k1|k0` (GAYA goreng, rebus, nyemek; t1 = pakai telur; c0-c2 pedas; k1 = kornet), gorengan `gr:bakwan|tempe|pisang`, minuman `dr:esTeh`, `dr:kopiHitam`, `dr:kopiSusu`, tambahan `dr:kopiHitam:jahe`, `dr:kopiSusu:aren`, `dr:esTeh:susu`. Babak 2: `nt:c0|c1` (nasi telur), `rb:coklat|keju`, `ec`.
+- Peluang tamu muncul diatur `GUEST_CHANCE` (0,06 per kedatangan, tiap tamu paling banyak sekali sehari). Minta izin pemilik akun sebelum memakai namanya.
+
+## Tantangan Harian & Tantang Teman
+Daftar tantangan ada di `CHALLENGES` (js/data.js), modal dan stoknya di `CHALLENGE_BASE`. Tantangan berganti tiap tengah malam WITA dan sama untuk semua pemain. Tautan tantang teman: `https://warkop.littlefindsbylia.my.id/?tantangan=2026-12-26&skor=150000&dari=Nama`.
+
+## Mode Rekam (untuk konten)
+Pengaturan → tulisan kecil "🎬 Mode Rekam" di bawah → pilih Teras Kos atau Kios Gang. Setelah hitungan 3-2-1 warung berjalan sendiri di jam ramai tanpa angka dan tombol. Nyalakan perekam layar HP lebih dulu; tekan Kembali (atau Esc) untuk keluar. Permainan utama tidak berubah.
+
+## Pratinjau tautan
+Gambar `icons/og-cover.png` dibuat dari `tools/og.html` (buka lewat server lokal lalu tangkap 1200×630). WhatsApp dan Facebook menyimpan pratinjau lama; untuk memperbarui pakai Facebook Sharing Debugger ("Scrape Again").
 
 ## Menyalakan GitHub Pages
 1. Buka repo di GitHub → **Settings** → **Pages**.

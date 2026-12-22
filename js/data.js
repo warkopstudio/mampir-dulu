@@ -6,7 +6,7 @@
 //  (lihat README bagian "Sumber harga").
 // ============================================================
 
-export const VERSION = '1.3.1';
+export const VERSION = '1.4.0';
 
 // ============================================================
 //  PENGATURAN UNTUK PEMILIK GAME — isi di sini
@@ -24,7 +24,37 @@ export const CONFIG = {
   },
   // hari-hari yang menampilkan satu baris ajakan menonton Kos Tanggal Tua di layar akhir hari
   promoDays: [2, 5, 8, 11],
+  // alamat game (dipakai di kartu bagikan & tautan Tantang Teman)
+  siteUrl: 'https://warkop.littlefindsbylia.my.id',
 };
+
+// ---------- Tantangan Harian (sama untuk semua pemain pada tanggal yang sama, zona Asia/Makassar) ----------
+// Satu hari warung dengan kondisi tetap. Skor = untung hari itu.
+export const CHALLENGE_BASE = {
+  day: 9, saldo: 300000, pop: 45, upgrades: ['panci2', 'termos', 'wajan', 'bangku'],
+  inv: { mi: 25, telur: 20, cabai: 20, tepung: 20, tempe: 15, pisang: 12, minyak: 60, kopi: 20, susu: 12, teh: 25, es: 25, gas: 150 },
+};
+export const CHALLENGES = [
+  { id: 'hujan',   title: 'Hujan Seharian',        weather: 'hujanDeras', event: null,        desc: 'Hujan deras dari pagi. Pembeli sedikit, tapi gorengan, kopi & mi panas laris. Pesanan online membanjir.' },
+  { id: 'panas',   title: 'Panas Terik',           weather: 'panas',      event: null,        desc: 'Matahari menyengat. Es teh jadi rebutan, yang panas-panas kurang diminati.' },
+  { id: 'viral',   title: 'Banjir Pesanan Online', weather: 'cerah',      event: 'viral',     desc: 'Warungmu sedang viral. Pesanan OjekKu datang terus. Jangan sampai driver menunggu!' },
+  { id: 'nobar',   title: 'Malam Nobar',           weather: 'mendung',    event: 'bola',      desc: 'Ada nobar bola. Malam warung penuh sampai larut. Siapkan kopi dan mi rebus.' },
+  { id: 'gelap',   title: 'Mati Lampu',            weather: 'cerah',      event: 'matiLampu', desc: 'Listrik padam dari jam 6 sore. Kejar untung selagi terang!' },
+  { id: 'kritik',  title: 'Tamu Misterius',        weather: 'cerah',      event: 'kritikus',  desc: 'Pengulas makanan keliling hari ini. Layani semua dengan cepat dan rapi.' },
+  { id: 'bakti',   title: 'Habis Kerja Bakti',     weather: 'cerah',      event: 'kerjaBakti',desc: 'Warga selesai kerja bakti. Siang mendadak ramai dan semua lapar.' },
+];
+
+// ---------- Pelanggan tamu (mis. nama dari komentar IG) ----------
+// Tambah satu baris per tamu. name: nama yang tampil. from: akun asal (hanya catatan, tidak ditampilkan).
+// type: ojol | pelajar | mahasiswa | pekerja | ibu | kantoran. fav: pesanan (kunci menu, lihat README). line: kalimat saat datang.
+// Contoh (hapus tanda // untuk mengaktifkan):
+// { id: 'tamu1', name: 'Kak Nadia', from: '@akun_ig', type: 'mahasiswa', fav: ['mi:nyemek:t1:c1:k0', 'dr:esTeh'], line: 'Nyemek pedas, es tehnya jumbo ya!' },
+export const GUESTS = [
+];
+export const GUEST_CHANCE = 0.06;   // peluang per kedatangan (tiap tamu paling banyak sekali sehari)
+
+// ---------- Rahasia Pak RT ----------
+export const CATNAP = { chance: 0.45, dur: 45, taps: 5, code: 'MEONGRT' };
 
 export const GOAL = {
   target: 1000000,          // Rp untuk sewa kios di ujung gang
@@ -193,6 +223,7 @@ export const RECIPES = {
 export const CODES = {
   MAMPIRDULU: { type: 'recipe', id: 'kopiAren', msg: 'Resep Kopi Susu Aren Teras terbuka! Gula aren kini dijual di pasar.' },
   TANGGALTUA: { type: 'recipe', id: 'tehTarik', msg: 'Resep Es Teh Tarik Kos terbuka!' },
+  MEONGRT:    { type: 'cash', amount: 20000, msg: 'Pak RT menyelipkan Rp20.000 dari bawah bantalnya. Rahasia ya!' },
 };
 
 // Bahan untuk Dapur Coba

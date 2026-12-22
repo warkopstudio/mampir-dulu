@@ -13,6 +13,7 @@ const KEY = 'mampirdulu.save.v1';          // permainan utama
 const KEY_BEBAS = 'mampirdulu.bebas.v1';   // Mode Bebas (terpisah dari permainan utama)
 const KEY_SEED = 'mampirdulu.bebasSeed.v1'; // keadaan saat babak terakhir tamat (awal Mode Bebas)
 const KEY_SNAP = 'mampirdulu.snaps.v1';    // keadaan pagi tiap hari (untuk ulang hari)
+const KEY_CH = 'mampirdulu.challenge.v1';  // skor terbaik Tantangan Harian per tanggal
 const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch (e) { return false; } };
 
@@ -24,12 +25,13 @@ class App {
     this.r = new Renderer(this.cv, {
       act: (name, ...args) => this.act(name, ...args),
       nope: (msg) => { G.fx.push({ t: 'nope', msg }); },
-      onAsk: (c) => { this.audio.play('page'); this.ui.askDialog(c); },
-      onLima: (c) => { this.audio.play('page'); this.ui.limaDialog(c); },
+      onAsk: (c) => { if (this.slot === 'rekam') return; this.audio.play('page'); this.ui.askDialog(c); },
+      onLima: (c) => { if (this.slot === 'rekam') return; this.audio.play('page'); this.ui.limaDialog(c); },
+      onCatNap: () => { if (this.slot !== 'rekam') G.tapNap(this.s); },
       onCat: () => { const r = G.feedCat(this.s); if (!r.ok && r.msg) this.ui.toast('Pak RT minta gorengan dari rak', '', 2); },
       onCrate: () => { G.toggleBorSel(this.s); this.audio.play('tap'); this.ui.toast(this.s.borongan?.sel ? 'Makanan jadi masuk ke kotak borongan dulu' : 'Makanan jadi untuk pembeli dulu', '', 1.8); },
-      onGas: () => this.ui.gasDialog(),
-      onTV: () => { this.audio.play('page'); this.ui.showTV(); },
+      onGas: () => { if (this.slot !== 'rekam') this.ui.gasDialog(); },
+      onTV: () => { if (this.slot === 'rekam') return; this.audio.play('page'); this.ui.showTV(); },
       onGuideSkip: () => { G.endGuide(this.s, true); },
       onLocked: () => this.ui.toast('Temukan resep rahasia di ⚙ Kelola → Resep', '', 2.2),
       saldoPos: () => this.ui.saldoPos(),
@@ -80,6 +82,72 @@ class App {
       this.s = G.newGame();
       this.ui.showTitle(false);
     }
+    this.readLink();
+  }
+  // tautan "Tantang Teman": ?tantangan=YYYY-MM-DD&skor=N&dari=NAMA
+  readLink() {
+    let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    const date = q.get('tantangan'); if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const skor = Math.round(+q.get('skor') || 0), dari = G.cleanName(q.get('dari') || '');
+    this.friend = { date, skor, dari };
+    try { const keep = new URLSearchParams(location.search); ['tantangan', 'skor', 'dari'].forEach(k => keep.delete(k)); const rest = keep.toString(); history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '')); } catch (e) { }
+    track('challenge_link_open', { date, skor, has_name: !!dari });
+    this.ui.showChallenge(this.friend, () => this.ui.showTitle(!!lsGet(KEY)));
+  }
+  // ---------- Tantangan Harian ----------
+  today() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  chBest(date) { const all = lsGet(KEY_CH) || {}; return all[date] || null; }
+  startChallenge(date) {
+    if (this.slot === 'main') this.save();
+    const keep = this.s?.settings, name = this.mainName();
+    this.slot = 'tantangan';
+    this.s = G.newChallenge(date); if (keep) this.s.settings = keep; this.s.warkopName = name;
+    G.syncBabak(this.s); this.r.bgKey = ''; this.applyAudioSettings();
+    const ch = G.challengeOf(date);
+    track('daily_challenge_start', { date, id: ch.id, from_link: !!(this.friend && this.friend.date === date) });
+    this.ui.close();
+    this.openShop();
+    this.ui.toast(`🏆 Tantangan ${ch.title}: ${ch.desc}`, 'good', 4.2);
+  }
+  finishChallenge() {
+    const s = this.s, L = s.lastSummary; if (!s.challenge || !L) return;
+    const all = lsGet(KEY_CH) || {}; const d = s.challenge.date; const old = all[d] || { best: null, tries: 0 };
+    const isNew = old.best == null || L.profit > old.best;
+    all[d] = { best: isNew ? L.profit : old.best, tries: old.tries + 1, stars: Math.max(old.stars || 0, L.stars || 1) };
+    for (const k of Object.keys(all).sort().slice(0, -30)) delete all[k];
+    lsSet(KEY_CH, all);
+    L.chBest = all[d].best; L.chNew = isNew; L.chTries = all[d].tries;
+    track('daily_challenge_finish', { date: d, id: s.challenge.id, profit: L.profit, stars: L.stars, served: L.served, best: all[d].best, tries: all[d].tries });
+  }
+  mainName() { if (this.slot === 'main') return this.s?.warkopName || null; const m = lsGet(KEY); return m?.warkopName || this.s?.warkopName || null; }
+  // ---------- Mode Rekam (untuk merekam layar reel) ----------
+  async startRekam(babak) {
+    if (this.slot === 'main') this.save();
+    let bot; try { bot = await import('../tools/bot.mjs'); } catch (e) { this.ui.toast('Mode Rekam belum bisa dibuka. Coba lagi saat online.', 'warn', 3); return; }
+    const keep = this.s?.settings, name = this.mainName();
+    this.slot = 'rekam'; this.bot = bot;
+    this.s = G.newRekam(babak); if (keep) this.s.settings = keep; this.s.warkopName = name;
+    G.syncBabak(this.s); this.r.bgKey = ''; this.applyAudioSettings();
+    this.ui.close(); document.body.classList.add('rekam');
+    this.rekamHold = true; this.botT = 0;
+    this.ui.rekamCountdown(() => { this.rekamHold = false; });
+    track('rekam_mode_start', { babak });
+  }
+  endRekam() {
+    document.body.classList.remove('rekam'); this.rekamHold = false; this.ui.rekamCountdown(null);
+    const m = lsGet(KEY); this.slot = 'main';
+    if (m) { this.s = m; G.syncBabak(m); } else this.s = G.newGame();
+    this.r.bgKey = ''; this.applyAudioSettings();
+    this.ui.showTitle(!!m);
+  }
+  rekamTick(dt) {
+    const s = this.s;
+    this.botT += dt; if (this.botT > 0.32) { this.botT = 0; try { this.bot.act(s, this.bot.SKILLS.jago); } catch (e) { } }
+    if (s.minute > 1140) s.minute = 1000;   // tetap di jam ramai
+    if (s.phase === 'tutup') s.phase = 'buka';
+    for (const k in s.inv) if (k !== 'gas' && s.inv[k] < 20) G.addStock(s, k, 30, 0);
+    if (s.inv.gas < 100) s.inv.gas = 300;
+    s.saldo = Math.max(s.saldo, 300000);
   }
   newGame() {
     const keep = this.s?.settings;
@@ -195,6 +263,7 @@ class App {
   resume() {
     const s = this.s;
     this.applyAudioSettings();
+    if (this.slot === 'main' && !s.warkopName && !s.namedAsked) return this.ui.askName(() => this.resume(), true);
     if (s.phase === 'pasar') this.ui.showPasar();
     else if (s.phase === 'ringkas') this.ui.showSummary();
     else if (s.phase === 'tamat') this.ui.showEnd();
@@ -219,7 +288,7 @@ class App {
   }
 
   act(name, ...args) {
-    const s = this.s; if (!s || (s.phase !== 'buka' && s.phase !== 'tutup')) return;
+    const s = this.s; if (!s || (s.phase !== 'buka' && s.phase !== 'tutup') || this.slot === 'rekam') return;
     const r = G[name](s, ...args);
     if (r && !r.ok && r.msg) this.audio.play('nope');
     return r;
@@ -252,7 +321,7 @@ class App {
   vib(ms) { if (this.s?.settings?.vib === false) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } }
 
   save() {
-    if (!this.s || this.slot === 'replay') return;
+    if (!this.s || this.slot === 'replay' || this.slot === 'tantangan' || this.slot === 'rekam') return;
     try { localStorage.setItem(this.slot === 'bebas' ? KEY_BEBAS : KEY, JSON.stringify(this.s)); } catch (e) { }
   }
 
@@ -317,6 +386,7 @@ class App {
     const s = this.s;
     while (G.fx.length) {
       const e = G.fx.shift();
+      if (this.slot === 'rekam' && (e.t === 'nope' || e.t === 'mission' || e.t === 'toast' || e.t === 'recipe')) continue;   // layar rekam tetap bersih
       this.r.handleFx(s, e);
       switch (e.t) {
         case 'sfx': this.audio.play(e.n); break;
@@ -330,9 +400,10 @@ class App {
         case 'borFail': this.ui.toast(`📦 ${e.name} gagal. Pelanggan kecewa.`, 'warn', 3); break;
         case 'recipe': this.ui.toast(`📖 Resep baru: ${D.RECIPES[e.id].name}!`, 'good', 3); break;
         case 'gasHabis': if (!this.gasWarned) { this.gasWarned = true; this.ui.toast('🔥 Gas habis! Ketuk tabung gas untuk beli.', 'warn', 3.5); setTimeout(() => this.gasWarned = false, 8000); } break;
+        case 'egg': this.audio.play('fanfare'); this.vib([20, 40, 20]); this.ui.toast(`🐈 Pak RT terbangun dan berbisik: <b>${e.code}</b><br><small>Ketik di ⚙ Kelola → Resep → kotak kode.</small>`, 'good', 6); track('easter_egg_found', { code: e.code, first: !!e.first, day: s.day }); break;
         case 'cat': this.ui.toast('🐈 Pak RT si kucing oranye mampir. Kasih gorengan?', '', 3); this.audio.play('meow'); break;
         case 'closing': this.ui.toast('🌙 Jam 10 malam. Layani yang tersisa, lalu tutup.', '', 3); break;
-        case 'dayEnd': { this.save(); setTimeout(() => this.ui.showSummary(), 600); this.audio.play('bell'); const L = s.lastSummary; track('day_complete', { day: L.day, saldo: Math.round(L.saldo), profit: L.profit, served: L.served, angry: L.angry }); break; }
+        case 'dayEnd': { if (this.slot === 'tantangan') this.finishChallenge(); this.save(); setTimeout(() => this.ui.showSummary(), 600); this.audio.play('bell'); const L = s.lastSummary; track('day_complete', { day: L.day, saldo: Math.round(L.saldo), profit: L.profit, served: L.served, angry: L.angry }); break; }
         case 'guideEnd': track(e.skipped ? 'tutorial_skip' : 'tutorial_complete', {}); if (!e.skipped) this.ui.toast('🎉 Mantap! Kamu sudah bisa. Sekarang warung dibuka penuh, pembeli mulai berdatangan.', 'good', 4); break;
         case 'arrive': this.audio.play('arrive'); break;
         case 'ojekOffer': this.vib(30); break;
@@ -347,10 +418,11 @@ class App {
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     const s = this.s;
     if (s) {
-      const running = (s.phase === 'buka' || s.phase === 'tutup') && !this.ui.paused();
+      const running = (s.phase === 'buka' || s.phase === 'tutup') && !this.ui.paused() && !this.rekamHold;
       if (running) {
         this.perfWatch(now);
         G.update(s, dt);
+        if (this.slot === 'rekam') this.rekamTick(dt);
         this.guideTick();
         this.tutorialTick();
         this.saveT = (this.saveT || 0) + dt; if (this.saveT > 3) { this.saveT = 0; this.save(); }

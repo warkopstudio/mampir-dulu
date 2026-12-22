@@ -141,7 +141,7 @@ export function newGame(seed) {
     clock: 0, // detik nyata sejak buka
     tut: { done: false },
     settings: { sound: true, music: true },
-    lastPlayDate: null, ended: null,
+    lastPlayDate: null, ended: null, warkopName: null,
   };
   for (const k in D.INGREDIENTS) { s.inv[k] = 0; s.invCost[k] = D.INGREDIENTS[k].base / D.INGREDIENTS[k].pack; }
   for (const k in D.START_INV) addStock(s, k, D.START_INV[k], s.invCost[k]);
@@ -167,7 +167,7 @@ function fitKitchen(s) {
 function clearKitchen(s) { s.kitchen.rack = []; fitKitchen(s); for (const kk of SLOTS) s.kitchen[kk] = s.kitchen[kk].map(() => null); }
 
 // ---------- Stok ----------
-function addStock(s, k, q, unitCost) {
+export function addStock(s, k, q, unitCost) {
   const old = s.inv[k] || 0;
   s.invCost[k] = old + q > 0 ? ((s.invCost[k] || 0) * old + unitCost * q) / (old + q) : unitCost;
   s.inv[k] = old + q;
@@ -339,6 +339,7 @@ export function openShop(s) {
   s.preBelanja = 0;
   clearKitchen(s);
   if (s.event === 'kritikus') s.dayStats.mysteryPlan = ri(s, 0, 2);
+  s.nap = null; s.dayStats.napPlan = s.day >= 2 && rng(s) < D.CATNAP.chance;
   s.guide = (s.day === 1 && (s.babak || 1) === 1 && !s.tut.guided && !s.replay) ? { active: true, spawned: false, cid: null } : null;
   emit({ t: 'open' });
 }
@@ -900,9 +901,10 @@ function spawnLogic(s, dt, ph) {
     return;
   }
   // jaga agar tak terlalu lama sepi: bila jeda terlalu panjang, satu pembeli datang
-  const maxGap = ph.rush ? 18 : 34;
+  const maxGap = s.rekam ? 2.4 : ph.rush ? 18 : 34;
   const due = s.clock - (s.dayStats.lastArrival || 0) > maxGap;
-  if (active < ramp(s, 'maxOrders') && (rng(s) < rate * dt || due)) {
+  const rk = s.rekam ? 3 : 1;
+  if (active < ramp(s, 'maxOrders') + (s.rekam ? 2 : 0) && (rng(s) < rate * rk * dt || due)) {
     s.dayStats.lastArrival = s.clock;
     const group = s.cap.seats >= 5 && rng(s) < (isTanggalTua(s.day) ? 0.1 : 0.18) ? ri(s, 2, 3) : 1;
     for (let g = 0; g < group; g++) spawnCustomer(s, ph, g > 0);
@@ -913,6 +915,20 @@ function spawnLogic(s, dt, ph) {
     else s.dayStats.pakrtToday = true;
   }
   if (s.cat) { s.cat.t += dt; if (s.cat.t > s.cat.dur) s.cat = null; }
+  // Pak RT tidur siang di meja (rahasia: ketuk 5 kali)
+  const ds = s.dayStats;
+  if (ds.napPlan && !ds.napDone && !s.cat && ph.id === 'siang' && s.minute > 620) { ds.napDone = true; s.nap = { t: 0, dur: D.CATNAP.dur, taps: 0 }; }
+  if (s.nap) { s.nap.t += dt; if (s.nap.t > s.nap.dur || s.cat) s.nap = null; }
+}
+export function tapNap(s) {
+  if (!s.nap || s.nap.taps >= D.CATNAP.taps) return { ok: false };
+  s.nap.taps++;
+  emit({ t: 'sfx', n: 'meow' });
+  if (s.nap.taps >= D.CATNAP.taps) {
+    const first = !s.eggFound; s.eggFound = true; s.nap.dur = s.nap.t + 2.5;
+    emit({ t: 'egg', first, code: D.CATNAP.code });
+  }
+  return { ok: true, taps: s.nap.taps };
 }
 
 export function feedCat(s) {
@@ -1059,6 +1075,9 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
     if (regs.length && rng(s) < 0.09) {
       const r = pick(s, regs); ds.regularsSeen[r.id] = true;
       c.type = r.type; c.look = genLookSeeded(s, r.id, r.type); c.name = r.name; c.regular = r.id; c.fav = r.fav; c.line = r.line;
+    } else if (D.GUESTS.length && rng(s) < D.GUEST_CHANCE && D.GUESTS.some(g => !(ds.guestsSeen || {})[g.id])) {
+      const gs = D.GUESTS.filter(g => !(ds.guestsSeen || {})[g.id]); const g = pick(s, gs); (ds.guestsSeen ||= {})[g.id] = true;
+      c.type = D.CUSTOMER_TYPES[g.type] ? g.type : 'mahasiswa'; c.look = g.look || genLookSeeded(s, g.id, c.type); c.name = g.name; c.guest = g.id; c.fav = g.fav && g.fav.length ? g.fav : null; c.line = g.line;
     } else if (s.day >= 2 && !ds.kttToday && rng(s) < D.KTT_CHANCE) {
       const ids = ['dodo', 'tata', 'butagih', 'pakirit'];
       const id = pick(s, ids); ds.kttToday = id;
@@ -1384,7 +1403,7 @@ function endDay(s) {
   const rec = { stars: Math.max(prevStars, stars), profit: Math.max(s.records.days[rk]?.profit ?? -1e9, Math.round(profit)) };
   const newProfitRec = s.records.bestProfit > 0 && profit > s.records.bestProfit;
   const newServedRec = s.records.bestServed > 0 && ds.served > s.records.bestServed;
-  if (!s.replay) { s.records.days[rk] = rec; s.btot.stars += Math.max(0, stars - prevStars); }
+  if (!s.replay && s.mode !== 'tantangan' && s.mode !== 'rekam') { s.records.days[rk] = rec; s.btot.stars += Math.max(0, stars - prevStars); }
   s.records.bestProfit = Math.max(s.records.bestProfit, Math.round(profit));
   s.records.bestServed = Math.max(s.records.bestServed, ds.served);
   // keramaian: sedikit kembali ke tengah
@@ -1403,7 +1422,7 @@ function endDay(s) {
   s.dayStats = null;
   const G0 = goal(s);
   s.canWin = false; s.lose = false;
-  if (s.replay || s.mode === 'bebas') s.phase = 'ringkas';
+  if (s.replay || s.mode === 'bebas' || s.mode === 'tantangan' || s.mode === 'rekam') s.phase = 'ringkas';
   else if (s.saldo >= G0.target) { s.phase = 'ringkas'; s.canWin = true; }
   else if (s.day >= G0.days) { s.phase = 'ringkas'; s.lose = true; }
   else s.phase = 'ringkas';
@@ -1445,6 +1464,42 @@ export function startBabak(s, n) {
   setupMorning(s);
   return { ok: true };
 }
+// ---------- Tantangan Harian ----------
+export function cleanName(t) { return String(t || '').replace(/[<>"'`&\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18); }
+export function dateSeed(date) { let h = 2166136261; for (const ch of String(date)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+export function challengeOf(date) { const [y, m, d] = String(date).split('-').map(Number); const n = Math.floor(Date.UTC(y, (m || 1) - 1, d || 1) / 86400000) || 0; return D.CHALLENGES[((n * 3) % D.CHALLENGES.length + D.CHALLENGES.length) % D.CHALLENGES.length]; }
+function presetDay(s, base) {
+  s.saldo = base.saldo; s.pop = base.pop; s.tut.guided = true; s.tut.done = true;
+  for (const id of base.upgrades) { const u = D.UPGRADES.find(x => x.id === id); s.upgrades[id] = true; for (const k in u.eff) s.cap[k] = Math.max(s.cap[k] || 0, u.eff[k]); }
+  for (const k in s.inv) { s.inv[k] = 0; s.batches[k] = []; }
+  for (const k in base.inv) addStock(s, k, base.inv[k], D.INGREDIENTS[k].base / D.INGREDIENTS[k].pack);
+  s.kitchen = freshKitchen(s);
+}
+export function newChallenge(date) {
+  const s = newGame(dateSeed(date) | 0);
+  const B = D.CHALLENGE_BASE, ch = challengeOf(date);
+  s.mode = 'tantangan'; s.challenge = { date, id: ch.id };
+  s.day = B.day; presetDay(s, B); setupMorning(s);
+  s.weather = ch.weather; s.event = ch.event; s.borongan = null; s.morningNews = [];
+  s.rng = dateSeed(date + '#rng') | 0;   // kedatangan pembeli sama untuk semua pemain di tanggal itu
+  return s;
+}
+// ---------- Mode Rekam (untuk merekam layar reel): jam ramai yang sudah diatur ----------
+export function newRekam(babak) {
+  const s = newGame(424242);
+  s.mode = 'rekam'; s.rekam = true;
+  presetDay(s, { ...D.CHALLENGE_BASE, pop: 85, upgrades: ['panci2', 'termos', 'wajan', 'bangku', 'etalase', 'papan', 'terpal', 'speaker'] });
+  if (babak >= 2) { s.babak = 2; CUR = 2; s.cap.seats = 8; for (const k of D.KIOS_CAP) s.cap[k] = D.START_CAP[k]; for (const k in D.BABAKS[2].startInv) addStock(s, k, D.BABAKS[2].startInv[k] * 3, 1000); s.kitchen = freshKitchen(s); s.rival = { open: true, choice: 'klasik' }; }
+  else CUR = 1;
+  s.day = 8; setupMorning(s); s.weather = 'cerah'; s.event = null; s.borongan = null;
+  for (const k in s.inv) if (k !== 'gas') s.inv[k] = Math.max(s.inv[k], 40); s.inv.gas = 300;
+  s.recipes.kopiJahe = true; s.recipes.miSetan = true;
+  openShop(s); s.minute = 975; s.guide = null;
+  const ph = currentPhase(s); for (let i = 0; i < 4; i++) spawnCustomer(s, ph, false);   // langsung ramai sejak detik pertama
+  s.dayStats.lastArrival = 0;
+  return s;
+}
+
 // Mode Bebas: lanjut berjualan tanpa batas hari dari babak yang sudah tamat
 export function startBebas(s) {
   s.mode = 'bebas'; s.ended = null; s.canWin = false; s.lose = false; s.replay = null;

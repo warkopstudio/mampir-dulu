@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.4.0 — 22 Desember 2026
+- **Pratinjau tautan:** gambar sampul 1200×630 (digambar dengan kode) muncul saat tautan game dibagikan di WhatsApp, IG, X, Facebook. Alamat gambar dan halaman memakai warkop.littlefindsbylia.my.id.
+- **Nama warkop:** pemain menamai warkopnya setelah cerita pembuka (pemain lama ditanya sekali saat melanjutkan). Nama tampil di papan meja, papan kios, ringkasan harian, dan kartu story. Bisa diganti di Pengaturan.
+- **Kartu story 9:16 baru:** papan nama warkop, saldo, gelar, bintang terkumpul, pembeli, resep, ajakan "Bisa lebih dari aku?" dan alamat game.
+- **Tantangan Harian:** satu hari jualan yang sama untuk semua pemain per tanggal (zona WITA): modal, stok, cuaca, acara, dan urutan pembeli sama. 7 tantangan bergilir (tidak berulang dua hari berturut-turut). Skor = untung hari itu, skor terbaik per tanggal disimpan, permainan utama tidak tersentuh.
+- **Tantang Teman:** kartu tantangan + tautan `?tantangan=TANGGAL&skor=N&dari=NAMA` yang membuka tantangan tanggal yang sama dan menampilkan skor teman.
+- **Mode Rekam** (tersembunyi di Pengaturan): tanpa HUD, jam ramai yang dimainkan otomatis, hitungan 3-2-1, Teras Kos atau Kios Gang. Kembali/Esc untuk keluar. Untuk merekam layar 15-20 detik.
+- **Rahasia Pak RT:** kadang Pak RT tidur di meja siang hari. Ketuk 5 kali untuk mendapat kode rahasia baru.
+- **Pembeli tamu:** daftar `GUESTS` di js/data.js untuk memasukkan nama dari komentar IG (masih kosong).
+- Pencatat GA4 menambah: warkop_named, daily_challenge_start/finish, share_card, challenge_link_open, easter_egg_found, rekam_mode_start.
+
 ## v1.3.1 — 22 Desember 2026
 - **Suara tidak pecah lagi:** semua efek suara dan ketiga musik dibuat sekali di awal (saat layar judul) lalu tinggal diputar ulang, jadi tidak ada suara yang dirakit saat layar sedang sibuk. Bunyi yang sama tidak menumpuk, suara bersamaan dibatasi 12, penyangga audio diperbesar, dan suara berhenti saat aplikasi ditinggalkan.
 - **Mode ringan otomatis:** bila HP terus-menerus kewalahan, Mode ringan menyala sendiri (sekali, bisa dimatikan di Pengaturan).

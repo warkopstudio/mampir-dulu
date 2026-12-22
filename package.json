@@ -1,6 +1,6 @@
 {
   "name": "mampir-dulu",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "Mampir Dulu! — simulator warkop 2D (versi uji). Situs statis, tanpa build.",
