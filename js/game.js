@@ -44,14 +44,14 @@ export function dishName(k) {
   const d = parseKey(k);
   if (d.st === 'mi') {
     let n = { goreng: 'Mi Goreng', rebus: 'Mi Rebus', nyemek: 'Mi Nyemek' }[d.style];
-    if (d.telur) n += ' Telur';
-    if (d.kornet) n += ' Kornet';
-    if (d.cabai === 1) n += ' Pedas'; else if (d.cabai === 2) n += ' Pedas Banget';
+    if (d.telur) n += d.style === 'goreng' ? ' + Telur Ceplok' : ' + Telur Rebus';
+    if (d.kornet) n += ' + Kornet';
+    if (d.cabai === 1) n += ' + Pedas'; else if (d.cabai === 2) n += ' + Pedas x2';
     return n;
   }
   if (d.st === 'wok') return { bakwan: 'Bakwan', tempe: 'Tempe Goreng', pisang: 'Pisang Goreng', bakwanKeju: 'Bakwan Keju', any: 'Gorengan' }[d.type];
   const b = { kopiHitam: 'Kopi Hitam', kopiSusu: 'Kopi Susu', esTeh: 'Es Teh' }[d.base];
-  return d.addon ? b + ' + ' + d.addon : b;
+  return d.addon ? b + ' + ' + { jahe: 'Jahe', aren: 'Gula Aren', susu: 'Susu' }[d.addon] : b;
 }
 
 // harga jual hidangan (mengikuti harga yang diatur pemain)
@@ -653,7 +653,8 @@ function arrivalMult(s, ph) {
   // harga murah → lebih ramai
   const ratio = avgPriceRatio(s);
   if (ratio < 1) m *= 1 + Math.min(D.DEMAND.cheapBoost, (1 - ratio) * 1.2);
-  if (s.day === 1) m *= 0.85;
+  m *= D.rampAt(D.RAMP.arrival, s.day);
+  if (ph.rush) { const q = (s.minute - ph.from) / (ph.to - ph.from); m *= 0.5 + 0.8 * Math.sin(Math.PI * Math.min(1, Math.max(0, q))); }
   return m;
 }
 export function avgPriceRatio(s) {
@@ -671,7 +672,12 @@ function seatsFree(s) {
 function spawnLogic(s, dt, ph) {
   if (!ph) return;
   const rate = ph.rate * arrivalMult(s, ph);
-  if (rng(s) < rate * dt) {
+  const active = s.customers.filter(c => !c.ojek && (c.st === 'order' || c.st === 'ask' || c.st === 'walk' || c.st === 'queue')).length;
+  // jaga agar tak terlalu lama sepi: bila jeda terlalu panjang, satu pembeli datang
+  const maxGap = ph.rush ? 18 : 34;
+  const due = s.clock - (s.dayStats.lastArrival || 0) > maxGap;
+  if (active < D.rampAt(D.RAMP.maxOrders, s.day) && (rng(s) < rate * dt || due)) {
+    s.dayStats.lastArrival = s.clock;
     const group = s.cap.seats >= 5 && rng(s) < (isTanggalTua(s.day) ? 0.1 : 0.18) ? ri(s, 2, 3) : 1;
     for (let g = 0; g < group; g++) spawnCustomer(s, ph, g > 0);
   }
@@ -825,7 +831,7 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
   // kesabaran
   let pat = D.CUSTOMER_TYPES[c.type].patience * (1 + (c.order.length - 1) * 0.22);
   if (s.upgrades.speaker) pat *= 1.15;
-  if (s.day === 1) pat *= 1.25;
+  pat *= D.rampAt(D.RAMP.patience, s.day);
   if (c.regular && (s.regulars[c.regular]?.visits || 0) >= 3) pat *= 1.2;
   c.pat = c.patMax = pat;
   // utang & nawar
@@ -852,6 +858,7 @@ function genLookSeeded(s, id, type) {
 
 export function answerAsk(s, cid, yes) {
   const c = s.customers.find(c => c.id === cid); if (!c || c.st !== 'ask') return fail('');
+  if (!c.no) c.no = (s.dayStats.ticketNo = (s.dayStats.ticketNo || 0) + 1);
   if (c.ask === 'utang') {
     if (yes) { c.utang = true; c.st = 'order'; emit({ t: 'say', cid, text: pick(s, ['Makasih, besok dibayar!', 'Baik banget sih. Nanti kubayar ya.', 'Dicatat ya, jangan lupa!']) }); }
     else {
@@ -882,6 +889,7 @@ function updateCustomers(s, dt) {
     if (c.st === 'walk' && c.t >= c.walkDur) {
       c.t = 0; c.arrivedAt = s.clock;
       c.st = c.ask ? 'ask' : 'order';
+      c.no = (s.dayStats.ticketNo = (s.dayStats.ticketNo || 0) + 1);
       if (c.line) emit({ t: 'say', cid: c.id, text: c.line });
       else if (c.complain) emit({ t: 'say', cid: c.id, text: c.complain });
     } else if (c.st === 'queue') {
@@ -916,7 +924,7 @@ function ojekLogic(s, dt) {
   if (ev && ev.ojek) rate *= ev.ojek;
   if (s.weather === 'hujan' || s.weather === 'hujanDeras') rate *= 1.6;
   if (ph && !ph.rush) rate *= 0.6;
-  if (s.ojek.offers.length < 2 && rng(s) < rate * dt) {
+  if (s.ojek.offers.length < 1 && ojekSlotsFree(s) > 0 && rng(s) < rate * dt) {
     const order = genOrder(s, 'mahasiswa', ph, 1.0).filter(k => availKey(s, k)).slice(0, 3);
     if (order.length) {
       s.ojek.offers.push({ id: s.ojek.nextId++, order, t: 0, name: pick(s, ['Rina', 'Kevin', 'Ayu', 'Fajar', 'Dewi', 'Bima', 'Nadia', 'Yoga', 'Putri', 'Rizky']) });
@@ -926,7 +934,7 @@ function ojekLogic(s, dt) {
   for (const o of s.ojek.offers) o.t += dt;
   s.ojek.offers = s.ojek.offers.filter(o => o.t < D.OJEK.acceptTime);
 }
-export function ojekSlotsFree(s) { return 2 - s.customers.filter(c => c.ojek && c.st !== 'leave').length; }
+export function ojekSlotsFree(s) { return D.rampAt(D.RAMP.ojekMax, s.day) - s.customers.filter(c => c.ojek && c.st !== 'leave').length; }
 export function acceptOjek(s, id, yes) {
   const i = s.ojek.offers.findIndex(o => o.id === id); if (i < 0) return fail('');
   const o = s.ojek.offers.splice(i, 1)[0];
@@ -934,7 +942,7 @@ export function acceptOjek(s, id, yes) {
   if (ojekSlotsFree(s) <= 0) return fail('Dua driver masih menunggu');
   const look = genLook(s, 'ojol'); look.helmet = true;
   const c = { id: s.nextCid++, type: 'ojol', look, st: 'walk', t: 0, seat: null, ojek: true, ojekName: o.name, order: o.order.map(k => ({ k, done: false, q: 1 })), arrivedAt: s.clock, walkDur: 2.2, mood: 'neutral' };
-  c.pat = c.patMax = D.OJEK.deadline * (1 + (o.order.length - 1) * 0.15);
+  c.pat = c.patMax = D.OJEK.deadline * (1 + (o.order.length - 1) * 0.15) * Math.min(1.3, D.rampAt(D.RAMP.patience, s.day));
   s.customers.push(c);
   emit({ t: 'sfx', n: 'accept' });
   return { ok: true };

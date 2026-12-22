@@ -1,14 +1,16 @@
-# Mampir Dulu! — Simulator Warkop (v1.0.0, versi uji)
+# Mampir Dulu! — Simulator Warkop (v1.1.0, versi uji)
 
 Game simulator warkop 2D untuk HP (web, bisa dipasang sebagai aplikasi/PWA). Kamu anak kos yang membuka warkop kecil di teras. Rebus mi, goreng bakwan, seduh kopi, layani pembeli, belanja di pasar subuh, dan kumpulkan **Rp1.000.000 dalam 14 hari** untuk menyewa kios di ujung gang.
 
 Situs statis murni: tidak perlu build, tidak perlu server. Cukup GitHub Pages.
 
 ## Cara main singkat
+- **Tiket pesanan:** tiap pembeli dapat nomor (#1, #2…). Tiketnya ada di rel atas dapur: nama menu lengkap dan langkah yang sudah beres.
 - **Dapur Mi:** ketuk *Mi Gurih*, tunggu lingkaran hijau, ketuk panci, pilih goreng / rebus / nyemek. Telur dimasukkan saat merebus, cabai ditambahkan ke mangkuk.
 - **Wajan Gorengan:** ketuk adonan, angkat saat berkilau. Terlambat = gosong. Di rak, gorengan pelan-pelan dingin.
 - **Bar:** ketuk jenis minuman, tunggu dituang, lalu ketuk gelasnya.
-- Ketuk makanan jadi untuk menyajikan ke pembeli yang memesan paling dulu. **Tekan lama** untuk membuang.
+- Ketuk makanan berbingkai hijau "Sajikan!" untuk menyajikan. Bingkai merah/oranye = belum cocok dengan pesanan. **Tekan lama** untuk membuang.
+- Di laptop/komputer, warung tampil di kiri dan rel tiket + dapur di kanan (bisa pakai mouse).
 - **⚙ Kelola** (waktu berhenti): harga jual, upgrade, buku resep & Dapur Coba, kode rahasia, buku utang, titip beli darurat, pengaturan suara.
 
 ## Struktur file
@@ -57,7 +59,7 @@ node tools/sim.mjs 10 biasa   # 10 permainan 14 hari dengan pemain otomatis
 node tools/sim.mjs 10 santai
 node tools/sim.mjs 10 jago
 ```
-Hasil v1.0.0: pemain otomatis "biasa" menang di hari 9–11, "santai" menang sekitar 4 dari 10 kali di hari 13–14 (sisanya gagal tipis, Rp800 ribu–Rp1 juta). Pemain manusia biasanya di antara keduanya.
+Hasil v1.1.0: pemain otomatis "jago" menang di hari 9–10, "biasa" di hari 9–12, "santai" umumnya baru tembus di hari 13–14 (11 dari 12 permainan). Pemain baru biasanya di bawah "santai" pada hari-hari awal. Pemain manusia biasanya di antara keduanya.
 
 ## Lisensi aset
 Lihat `LICENSE-ASET.md`. Semua gambar, suara, dan musik dibuat dengan kode di repo ini.

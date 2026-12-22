@@ -40,12 +40,15 @@ class App {
 
   layout() {
     this.r.resize();
-    document.documentElement.style.setProperty('--gw', this.r.cssW + 'px');
+    document.documentElement.style.setProperty('--gw', Math.min(this.r.cssW, 560) + 'px');
     const hud = document.getElementById('hud');
-    hud.style.transformOrigin = 'top center';
-    hud.style.transform = `translateX(-50%) scale(${Math.min(1.25, this.r.scale)})`;
-    hud.style.width = (400) + 'px';
-    hud.style.top = ((window.innerHeight - this.r.cssH) / 2) + 'px';
+    const left = (window.innerWidth - this.r.cssW) / 2, top = (window.innerHeight - this.r.cssH) / 2;
+    // HUD selalu menempel di area warung (kiri saat layar lebar)
+    hud.style.transformOrigin = 'top left';
+    hud.style.left = left + 'px';
+    hud.style.transform = `scale(${this.r.scale})`;
+    hud.style.width = '400px';
+    hud.style.top = top + 'px';
   }
 
   boot() {
@@ -53,7 +56,7 @@ class App {
     try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
     if (saved && saved.v === 1 && saved.phase !== 'tamat') {
       this.s = saved;
-      this.audio.sound = this.s.settings.sound; this.audio.music = this.s.settings.music;
+      this.applyAudioSettings();
       // titipan harian bila kembali di hari kalender baru
       const today = new Date().toDateString();
       if (D.DAILY_GIFT.enabled && this.s.lastPlayDate && this.s.lastPlayDate !== today) this.pendingGift = true;
@@ -67,6 +70,7 @@ class App {
     const keep = this.s?.settings;
     this.s = G.newGame();
     if (keep) this.s.settings = keep;
+    this.applyAudioSettings();
     this.s.lastPlayDate = new Date().toDateString();
     this.r.bgKey = '';
     this.save();
@@ -80,7 +84,7 @@ class App {
   }
   resume() {
     const s = this.s;
-    this.audio.setSound(s.settings.sound); this.audio.setMusic(s.settings.music);
+    this.applyAudioSettings();
     if (s.phase === 'pasar') this.ui.showPasar();
     else if (s.phase === 'ringkas') this.ui.showSummary();
     else if (s.phase === 'tamat') this.ui.showEnd();
@@ -110,6 +114,11 @@ class App {
     return r;
   }
 
+  applyAudioSettings() {
+    const st = this.s.settings;
+    this.audio.sound = st.sound !== false; this.audio.music = st.music !== false;
+    this.audio.setVolumes({ music: st.musicVol ?? 0.6, sfx: st.sfxVol ?? 0.8, amb: st.ambVol ?? 0.6 });
+  }
   vib(ms) { if (this.s?.settings?.vib === false) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } }
 
   save() {
@@ -184,8 +193,8 @@ class App {
       const open = s.phase === 'buka' || s.phase === 'tutup';
       this.audio.tick(dt, {
         wok: running ? k.wok.filter(Boolean).length : 0, pots: running ? k.pots.filter(Boolean).length : 0, open,
-        rain: open && (s.weather === 'hujan' ? 0.25 : s.weather === 'hujanDeras' ? 0.5 : 0),
-        night: s.minute > 1150, morning: s.minute < 560, musicOn: open || s.phase === 'pasar',
+        rain: open ? (s.weather === 'hujan' ? 0.5 : s.weather === 'hujanDeras' ? 1 : 0) : 0,
+        minute: open ? s.minute : 400, busy: Math.min(1, s.customers.length / 5), scene: open, musicOn: true,
       });
     }
     requestAnimationFrame((t) => this.loop(t));

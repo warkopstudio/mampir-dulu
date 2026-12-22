@@ -333,38 +333,66 @@ export function drawDish(ctx, key, x, y, s, opt = {}) {
 }
 
 export function drawBowl(ctx, b, t = 0, steam = true) {
-  // mangkuk ayam jago (motif khas) tanpa merek
   const style = b.style;
-  // isi
-  if (style === 'rebus' || style === 'nyemek') {
-    ellipse(ctx, 0, -4, 17, 6, style === 'rebus' ? '#e9b25a' : '#d98c3a');
+  const noodles = (col, dark, yTop, rows, w) => {
+    ctx.lineCap = 'round';
+    for (let i = 0; i < rows; i++) {
+      const yy = yTop + i * 1.7;
+      ctx.strokeStyle = i % 2 ? dark : col; ctx.lineWidth = 2.3;
+      ctx.beginPath(); ctx.moveTo(-w + i * 0.8, yy);
+      for (let xx = -w + i * 0.8; xx < w - i * 0.8; xx += 4) { ctx.quadraticCurveTo(xx + 1, yy - 2.4, xx + 2, yy); ctx.quadraticCurveTo(xx + 3, yy + 2.4, xx + 4, yy); }
+      ctx.stroke();
+    }
+  };
+  const toppings = (y0) => {
+    if (b.kornet) { for (let i = 0; i < 4; i++) ellipse(ctx, -8 + i * 4.5, y0 + (i % 2), 3, 2, '#b5524a'); }
+    if (b.telur) {
+      if (style === 'goreng') { // telur ceplok: putih bergelombang + kuning bulat
+        ctx.fillStyle = '#fffdf6'; ctx.beginPath();
+        for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI * 2; const r = 8 + Math.sin(i * 2.3) * 1.6; ctx.lineTo(5 + Math.cos(a) * r, y0 - 1 + Math.sin(a) * r * 0.55); }
+        ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#e8d9b5'; ctx.lineWidth = 0.8; ctx.stroke();
+        ellipse(ctx, 5, y0 - 1.5, 3.6, 2.8, '#f6a609'); ellipse(ctx, 4, y0 - 2.4, 1.2, 0.8, '#ffe27a');
+      } else { // telur rebus: dibelah dua
+        ellipse(ctx, 3, y0 - 1, 5.5, 4, '#fffaf0', '#e8dcc0', 0.8); ellipse(ctx, 3, y0 - 1, 2.6, 2.2, '#f7b733');
+        ellipse(ctx, 12, y0, 5, 3.6, '#fffaf0', '#e8dcc0', 0.8); ellipse(ctx, 12, y0, 2.4, 2, '#f7b733');
+      }
+    }
+    if (b.cabai) { for (let i = 0; i < b.cabai * 4; i++) { ctx.save(); ctx.translate(-11 + i * 2.6, y0 - 1 + (i % 3) * 1.8); ctx.rotate(i); ctx.fillStyle = '#e53935'; ctx.fillRect(-1.6, -0.7, 3.2, 1.4); ctx.restore(); } }
+    ellipse(ctx, -7, y0 - 1, 2.4, 1.3, '#59a84a'); ellipse(ctx, -3, y0 + 1, 1.8, 1, '#6cc45a');
+  };
+  if (style === 'goreng') {
+    // piring datar, mi kering kecokelatan
+    ellipse(ctx, 0, 4, 22, 7, 'rgba(0,0,0,.12)');
+    ellipse(ctx, 0, 1, 22, 7.5, '#fbfbf7', '#d7d4c7', 1);
+    ellipse(ctx, 0, 0.5, 16, 5, '#efeee8');
+    ctx.strokeStyle = '#3d7bd9'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, 1, 20, 6.6, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#b76a24'; ctx.beginPath(); ctx.ellipse(0, -3, 14, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    noodles('#c97b2e', '#9a5418', -7, 5, 12);
+    for (let i = 0; i < 6; i++) ellipse(ctx, -9 + i * 3.5, -6 + (i % 2) * 2, 1.3, 0.9, '#6d3410');
+    toppings(-8);
+    if (steam) drawSteam(ctx, 0, -12, t, 0.65);
+    return;
   }
-  // mi bergelombang
-  ctx.strokeStyle = style === 'goreng' ? '#c9792e' : '#f3cf72'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-  for (let i = 0; i < 6; i++) {
-    ctx.beginPath(); const yy = -9 + i * 1.6 - (style === 'goreng' ? 3 : 0);
-    ctx.moveTo(-13 + i, yy);
-    for (let xx = -13 + i; xx < 13 - i; xx += 4) ctx.quadraticCurveTo(xx + 1, yy - 2.5, xx + 2, yy), ctx.quadraticCurveTo(xx + 3, yy + 2.5, xx + 4, yy);
-    ctx.stroke();
-  }
-  if (style === 'goreng') { ctx.fillStyle = '#7a3e14'; for (let i = 0; i < 5; i++) ellipse(ctx, -8 + i * 4, -10 + (i % 2) * 2, 1.4, 1, '#8a4a1c'); }
-  if (b.kornet) { for (let i = 0; i < 4; i++) ellipse(ctx, -7 + i * 4.5, -12 + (i % 2), 3, 2, '#b5524a'); }
-  if (b.telur) { ellipse(ctx, 5, -11, 7, 5, '#fffaf0'); ellipse(ctx, 6, -11.5, 3, 2.6, '#f7b733'); }
-  if (b.cabai) { for (let i = 0; i < b.cabai * 3; i++) ellipse(ctx, -9 + i * 3.4, -12 + (i % 2) * 2.5, 1.6, 1.1, '#e53935'); }
-  ellipse(ctx, -6, -12, 2.4, 1.4, '#59a84a'); // daun bawang
-  // mangkuk
+  // mangkuk ayam jago
+  const broth = style === 'rebus' ? ['#f3d78a', '#e9c46a'] : ['#e0742f', '#c4521d'];
   ctx.fillStyle = '#fbfbf7';
-  ctx.beginPath(); ctx.moveTo(-19, -6); ctx.quadraticCurveTo(-18, 9, 0, 10); ctx.quadraticCurveTo(18, 9, 19, -6); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#d7d4c7'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.strokeStyle = '#3d7bd9'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-18, -3); ctx.quadraticCurveTo(0, 0, 18, -3); ctx.stroke();
-  // ayam jago mini
-  ctx.fillStyle = '#e04a3a'; ellipse(ctx, -9, 3, 2.5, 2, '#e04a3a'); ctx.fillStyle = '#2f8f46'; ctx.beginPath(); ctx.moveTo(-12, 2); ctx.lineTo(-15, -1); ctx.lineTo(-14, 4); ctx.fill();
-  ellipse(ctx, 0, 10, 7, 1.8, '#d7d4c7');
-  if (steam) drawSteam(ctx, 0, -14, t, 0.7);
+  ctx.beginPath(); ctx.moveTo(-19, -6); ctx.quadraticCurveTo(-18, 10, 0, 11); ctx.quadraticCurveTo(18, 10, 19, -6); ctx.closePath(); ctx.fill();
+  const g = ctx.createLinearGradient(0, -8, 0, -2); g.addColorStop(0, broth[0]); g.addColorStop(1, broth[1]);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -5.5, 18, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+  if (style === 'rebus') { ctx.globalAlpha = 0.6; for (let i = 0; i < 5; i++) ellipse(ctx, -10 + i * 5, -5 + (i % 2), 1.4, 0.8, '#fff6d0'); ctx.globalAlpha = 1; }
+  noodles(style === 'rebus' ? '#f6d77c' : '#f0b45c', style === 'rebus' ? '#e8c160' : '#d88a3a', -8, style === 'rebus' ? 3 : 4, 11);
+  if (style === 'nyemek') { ctx.fillStyle = 'rgba(190,60,20,.55)'; for (let i = 0; i < 4; i++) ellipse(ctx, -8 + i * 5.5, -6 + (i % 2) * 1.5, 3, 1.4, 'rgba(190,60,20,.5)'); }
+  toppings(-9);
+  ctx.strokeStyle = '#d7d4c7'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, -5.5, 19, 6, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#3d7bd9'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-18, -1); ctx.quadraticCurveTo(0, 2.5, 18, -1); ctx.stroke();
+  ellipse(ctx, -9, 4.5, 2.5, 2, '#e04a3a'); ctx.fillStyle = '#2f8f46'; ctx.beginPath(); ctx.moveTo(-12, 3.5); ctx.lineTo(-15, 0.5); ctx.lineTo(-14, 5.5); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-12, 2, 2, 5, 0.5, 0, Math.PI * 2); ctx.fill();
+  ellipse(ctx, 0, 11, 7, 1.8, '#d7d4c7');
+  if (steam) drawSteam(ctx, 0, -14, t, 0.85, 3);
 }
 
 export function drawSteam(ctx, x, y, t, a = 1, n = 3) {
-  ctx.save(); ctx.strokeStyle = `rgba(255,255,255,${0.55 * a})`; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  ctx.save(); ctx.strokeStyle = `rgba(255,255,255,${0.7 * a})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
   for (let i = 0; i < n; i++) {
     const ph = (t * 0.8 + i * 0.37) % 1;
     const xx = x + (i - (n - 1) / 2) * 6;

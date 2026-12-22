@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.1.0 — 22 Desember 2026
+- **Pesanan jelas:** rel tiket pesanan di atas dapur. Tiap pembeli dapat nomor (#1, #2…), tiketnya berisi nama menu lengkap (mis. "Mi Rebus + Telur Rebus + Pedas") dan centang langkah (Mi, Telur, Rebus, Cabai) yang berjalan saat dikerjakan; status SIAP saat makanan sudah jadi.
+- **Menu beda jelas:** mi goreng di piring (kering kecokelatan, telur ceplok), mi rebus di mangkuk kuah bening (telur rebus dibelah), mi nyemek kuah kental kemerahan.
+- **Peringatan salah saji:** makanan yang belum cocok diberi bingkai merah/oranye beserta alasannya ("Tambah cabai", "Kurang telur", "Jenis mi beda", "Tak dipesan").
+- **Tidak saling menutupi:** pelanggan duduk/berdiri di posisi tetap; antrean di kiri belakang, driver OjekKu di kanan belakang; gelembung pesanan ringkas bernomor.
+- **Laptop/komputer:** tata letak lebar (warung kiri, tiket + dapur kanan), bisa dimainkan dengan mouse.
+- **Tempo:** hari-hari awal lebih pelan (batas 2 pesanan sekaligus di hari 1–2, naik bertahap sampai 6), kesabaran pembeli lebih panjang di awal, keramaian jam sibuk naik perlahan lalu turun; jeda sepi dibatasi agar tidak membosankan. Setoran teras & listrik menjadi Rp35.000/hari untuk menjaga keseimbangan.
+- **Layar judul baru:** lukisan warkop senja beranimasi, tombol Mulai/Lanjutkan, Cara Main bergambar, Pengaturan.
+- **Suara baru:** musik lo-fi hangat (piano elektrik, bas lembut, drum sapu, gema ruang), suasana sesuai waktu (burung pagi, motor lewat, keramaian sore, jangkrik malam, hujan), slider terpisah Musik / Efek / Suasana.
+- **Tampilan:** panel dapur berbingkai kayu, tombol memantul, uap lebih tebal, kilau minyak, papan neon "KOPI" di malam hari, pelanggan lebih ekspresif.
+
 ## v1.0.1 — 22 Desember 2026
 - Perbaikan: ketukan/klik di dapur (tombol, panci, wajan, gelas, mangkuk) sering tidak terbaca karena wilayah ketuk dibuat ulang tiap frame. Sekarang berfungsi dengan mouse maupun sentuhan.
 - Penanda langkah berikutnya: makanan/minuman yang sudah ditunggu pembeli diberi bingkai hijau berdenyut "Sajikan!", tombol bahan yang dibutuhkan pesanan diberi bingkai oranye, dan mengetuk gelas/mangkuk kosong memberi petunjuk.

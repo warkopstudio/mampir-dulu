@@ -6,7 +6,7 @@
 //  (lihat README bagian "Sumber harga").
 // ============================================================
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.1.0';
 
 export const GOAL = {
   target: 1000000,          // Rp untuk sewa kios di ujung gang
@@ -18,17 +18,17 @@ export const GOAL = {
 
 // Biaya harian tetap (dipotong saat tutup warung)
 export const DAILY_COST = {
-  sewaTeras: 15000,         // setoran ke ibu kos untuk teras
-  listrikAir: 7000,
+  sewaTeras: 25000,         // setoran ke ibu kos untuk teras
+  listrikAir: 10000,
 };
 
 // ---------- Fase satu hari (menit permainan & durasi detik nyata) ----------
 // minute: menit sejak 00:00. dur: detik nyata. rate: kedatangan pelanggan /detik (dasar)
 export const PHASES = [
-  { id: 'pagi',  name: 'Ramai Pagi',  from: 360,  to: 540,  dur: 80,  rate: 0.09, rush: true },
-  { id: 'siang', name: 'Siang Sepi',  from: 540,  to: 960,  dur: 55,  rate: 0.03, rush: false },
-  { id: 'sore',  name: 'Ramai Sore',  from: 960,  to: 1200, dur: 100, rate: 0.096, rush: true },
-  { id: 'malam', name: 'Malam',       from: 1200, to: 1320, dur: 45,  rate: 0.04,  rush: false },
+  { id: 'pagi',  name: 'Ramai Pagi',  from: 360,  to: 540,  dur: 80,  rate: 0.055, rush: true },
+  { id: 'siang', name: 'Siang Sepi',  from: 540,  to: 960,  dur: 55,  rate: 0.022, rush: false },
+  { id: 'sore',  name: 'Ramai Sore',  from: 960,  to: 1200, dur: 100, rate: 0.06, rush: true },
+  { id: 'malam', name: 'Malam',       from: 1200, to: 1320, dur: 45,  rate: 0.03,  rush: false },
 ];
 
 // ---------- Bahan baku di pasar subuh ----------
@@ -152,6 +152,16 @@ export const LAB_FAILS = [
   'Hampir! Eh, nggak juga ding.',
   'Dodo bilang enak. Tapi Dodo bilang semua enak.',
 ];
+
+// ---------- Tempo per hari (awal pelan, naik bertahap) ----------
+// arrival: pengali kedatangan, patience: pengali kesabaran, maxOrders: pesanan aktif maksimum (di luar OjekKu)
+export const RAMP = {
+  arrival:   [0.62, 0.72, 0.8, 0.86, 0.92, 0.97, 1.0, 1.04, 1.06, 1.08, 1.1, 1.12, 1.14, 1.16],
+  patience:  [1.6, 1.45, 1.32, 1.24, 1.18, 1.12, 1.08, 1.05, 1.03, 1.0, 1.0, 1.0, 1.0, 1.0],
+  maxOrders: [2, 2, 3, 3, 4, 4, 4, 5, 5, 6, 6, 6, 6, 6],
+  ojekMax:   [1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+};
+export const rampAt = (arr, day) => arr[Math.min(arr.length - 1, Math.max(0, day - 1))];
 
 // ---------- Kematangan dapur (detik nyata) ----------
 export const COOK = {

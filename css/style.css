@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; background: #2a1a12; overflow: hidden; ove
 .hidden { display: none !important; }
 
 /* ---------- HUD ---------- */
-#hud { position: absolute; left: 50%; transform: translateX(-50%); top: 0; width: var(--gw, 100%); padding: 6px 8px 0; pointer-events: none; z-index: 5; }
+#hud { position: absolute; left: 0; top: 0; width: 400px; padding: 6px 8px 0; pointer-events: none; z-index: 5; }
 .hud-row { display: flex; gap: 6px; align-items: stretch; }
 .hud-row.small { margin-top: 5px; gap: 5px; flex-wrap: nowrap; }
 .hud-day, .hud-clock, .hud-money { background: rgba(255, 248, 236, .94); border-radius: 12px; box-shadow: var(--shadow); padding: 4px 8px; color: var(--brown); display: flex; flex-direction: column; justify-content: center; line-height: 1.1; }
@@ -149,3 +149,19 @@ input.code { width: 100%; padding: 10px; border-radius: 10px; border: 2px solid 
 .switch { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 10px 12px; border-radius: 12px; margin: 6px 0; font-weight: 800; }
 .switch input { width: 22px; height: 22px; accent-color: var(--red); }
 .tips li { font-size: 13px; margin: 4px 0; line-height: 1.35; }
+
+/* v1.1 layar judul, cara main, pengaturan */
+.title-sheet { position: relative; width: 100vw; height: 100%; }
+.title-wrap { position: absolute; inset: 0; }
+#titleArt { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.title-ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(28px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom)); text-align: center; color: #fff; }
+.title-ui .logo { font-size: clamp(48px, 13vw, 84px); animation: logoBob 3s ease-in-out infinite; }
+@keyframes logoBob { 50% { transform: rotate(-3deg) translateY(-6px); } }
+.tagline { font-weight: 800; text-shadow: 0 2px 8px rgba(0,0,0,.6); margin-top: auto; margin-bottom: 14px; }
+.title-btns { width: min(380px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+.how { display: grid; grid-template-columns: 70px 1fr; gap: 10px; align-items: center; background: #fff; border-radius: 14px; padding: 8px; margin: 8px 0; }
+.how img { width: 70px; height: 70px; }
+.how p { margin: 2px 0 0; font-size: 12.5px; }
+.slider { display: grid; grid-template-columns: 120px 1fr; align-items: center; background: #fff; padding: 10px 12px; border-radius: 12px; margin: 6px 0; font-weight: 800; }
+.slider input { width: 100%; accent-color: var(--red); }
+.sheet { max-width: 560px; }
