@@ -228,3 +228,15 @@ body.rekam #hud, body.rekam #toasts, body.rekam #ojekStack { display: none !impo
 #rekamCd b { font: 900 120px system-ui; text-shadow: 0 6px 20px rgba(0,0,0,.4); }
 #rekamCd small { font: 800 14px system-ui; opacity: .85; }
 #rekamCd.pop b { animation: pop .5s ease-out; }
+
+/* v1.4.1: menu utama lega */
+.title-ui { justify-content: flex-start; }
+.title-ui .logo { font-size: clamp(44px, 11vw, 78px); }
+.title-bottom { margin-top: auto; width: min(400px, 94vw); display: flex; flex-direction: column; align-items: center; }
+.title-bottom .title-btns { width: 100%; gap: 9px; }
+.title-icons { display: flex; justify-content: center; gap: 4px; margin-top: 14px; width: 100%; }
+.ticon { flex: 1 1 0; max-width: 72px; background: none; border: 0; padding: 0; color: #fff; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ticon i { font-style: normal; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; background: rgba(255, 248, 236, .94); box-shadow: 0 4px 0 rgba(122, 36, 18, .55), 0 6px 14px rgba(0,0,0,.3); }
+.ticon span { font-size: 10.5px; font-weight: 800; text-shadow: 0 1px 4px rgba(0,0,0,.7); white-space: nowrap; }
+.ticon:active i { transform: translateY(3px); box-shadow: 0 1px 0 rgba(122, 36, 18, .55); }
+.title-bottom .ver { margin-top: 10px; }

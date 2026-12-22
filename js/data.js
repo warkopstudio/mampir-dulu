@@ -6,7 +6,7 @@
 //  (lihat README bagian "Sumber harga").
 // ============================================================
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.4.1';
 
 // ============================================================
 //  PENGATURAN UNTUK PEMILIK GAME — isi di sini

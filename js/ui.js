@@ -130,35 +130,34 @@ export class UI {
 
   // ---------------- Judul & intro ----------------
   showTitle(hasSave) {
-    const s = this.s;
+    const s = this.s, bi = this.app.bebasInfo(), hasRec = Object.keys(s.records?.days || {}).length > 0;
+    const icons = [
+      bi.unlocked && ['bebas', '🌙', 'Bebas'], hasRec && ['rec', '⭐', 'Catatan'],
+      ['how', '📖', 'Cara Main'], ['set', '⚙️', 'Pengaturan'], ['follow', '📺', 'Ikuti Kami'], ['exit', '🚪', 'Keluar'],
+    ].filter(Boolean);
     const el = this.open(`<div class="title-wrap"><canvas id="titleArt"></canvas>
       <div class="title-ui">
         <div class="logo">Mampir<br>Dulu!<small>SIMULATOR WARKOP</small></div>
-        <p class="tagline">Dari teras kos ke kios di depan gang.<br>Seberapa jauh warkopmu bisa tumbuh?</p>
-        <div class="title-btns">
-          ${hasSave ? `<button class="big-btn green pulse" data-a="cont">▶ ${this.contLabel()}</button><button class="big-btn ghost" data-a="new">Mulai Baru</button>` : `<button class="big-btn green pulse" data-a="new">▶ Mulai</button>`}
-          ${this.app.bebasInfo().unlocked || Object.keys(s.records?.days || {}).length ? `<div class="row" style="gap:8px">${this.app.bebasInfo().unlocked ? `<button class="big-btn ghost" data-a="bebas" style="flex:1">🌙 Mode Bebas</button>` : ''}${Object.keys(s.records?.days || {}).length ? `<button class="big-btn ghost" data-a="rec" style="flex:1">⭐ Catatan Hari</button>` : ''}</div>` : ''}
-          <button class="big-btn teal" data-a="ch">🏆 Tantangan Harian</button>
-          <div class="row" style="gap:8px"><button class="big-btn ghost" data-a="how" style="flex:1">📖 Cara Main</button><button class="big-btn ghost" data-a="set" style="flex:1">⚙ Pengaturan</button></div>
-          <button class="big-btn ghost follow" data-a="follow">📺 Ikuti Kami · Kos Tanggal Tua</button>
-          <button class="big-btn ghost" data-a="exit">🚪 Keluar</button>
+        <div class="title-bottom">
+          <div class="title-btns">
+            ${hasSave ? `<button class="big-btn green pulse" data-a="cont">▶ ${this.contLabel()}</button>` : `<button class="big-btn green pulse" data-a="new">▶ Mulai</button>`}
+            <button class="big-btn teal" data-a="ch">🏆 Tantangan Harian</button>
+          </div>
+          <div class="title-icons">${icons.map(([a, e, l]) => `<button class="ticon" data-a="${a}" aria-label="${l}"><i>${e}</i><span>${l}</span></button>`).join('')}</div>
+          <div class="ver">created by : @littlefindsbylia</div>
         </div>
-        <div class="ver">created by : @littlefindsbylia</div>
       </div></div>`, { cls: 'title-sheet', clear: false });
     this.titleAnim(el.querySelector('#titleArt'));
-    el.querySelector('[data-a="new"]').onclick = () => {
-      this.app.audio.init();
-      if (hasSave && !confirm('Mulai dari awal? Progres sekarang akan hilang.')) return;
-      this.app.newGame(); this.showIntro();
-    };
-    const c = el.querySelector('[data-a="cont"]'); if (c) c.onclick = () => { this.app.audio.init(); this.app.resume(); };
-    el.querySelector('[data-a="how"]').onclick = () => { this.app.audio.init(); this.showHowTo(() => this.showTitle(hasSave)); };
-    el.querySelector('[data-a="set"]').onclick = () => { this.app.audio.init(); this.showSettings(() => this.showTitle(hasSave)); };
-    el.querySelector('[data-a="follow"]').onclick = () => { this.app.audio.init(); this.showFollow(() => this.showTitle(hasSave)); };
-    const bb = el.querySelector('[data-a="bebas"]'); if (bb) bb.onclick = () => { this.app.audio.init(); this.showBebas(); };
-    el.querySelector('[data-a="exit"]').onclick = () => this.askExitGame();
-    el.querySelector('[data-a="ch"]').onclick = () => { this.app.audio.init(); this.app.audio.play('page'); this.showChallenge(null, () => this.showTitle(hasSave)); };
-    const rc = el.querySelector('[data-a="rec"]'); if (rc) rc.onclick = () => { this.app.audio.init(); this.showRecords(() => this.showTitle(hasSave)); };
+    const on = (a, f) => { const b = el.querySelector(`[data-a="${a}"]`); if (b) b.onclick = () => { this.app.audio.init(); this.app.audio.play('page'); f(); }; };
+    on('new', () => { this.app.newGame(); this.showIntro(); });
+    on('cont', () => this.app.resume());
+    on('ch', () => this.showChallenge(null, () => this.showTitle(hasSave)));
+    on('bebas', () => this.showBebas());
+    on('rec', () => this.showRecords(() => this.showTitle(hasSave)));
+    on('how', () => this.showHowTo(() => this.showTitle(hasSave)));
+    on('set', () => this.showSettings(() => this.showTitle(hasSave)));
+    on('follow', () => this.showFollow(() => this.showTitle(hasSave)));
+    on('exit', () => this.askExitGame());
   }
   contLabel() {
     const s = this.s;
@@ -255,7 +254,11 @@ export class UI {
       if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
       const w = r.width, h = r.height, t = (performance.now() - t0) / 1000;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawTitleArt(ctx, w, h, t);
+      const blk = cv.parentElement?.querySelector('.title-bottom'), lg = cv.parentElement?.querySelector('.logo');
+      const top = blk ? blk.getBoundingClientRect().top - r.top : h * 0.7, lb = lg ? lg.getBoundingClientRect().bottom - r.top : 0;
+      const k = Math.max(1, Math.min(1.7, h / 720, w / 420));   // layar besar: adegan ikut membesar
+      ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
+      drawTitleArt(ctx, w / k, h / k, t, Math.max(lb + 120 * k, Math.min(h * 0.62, top - 96 * k)) / k);
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -282,6 +285,7 @@ export class UI {
       <div class="switch"><span>📳 Getar</span><input type="checkbox" id="sVib" ${st.vib !== false ? 'checked' : ''}></div>
       <div class="switch"><span>🪶 Mode ringan <small style="display:block;font-weight:600;opacity:.7">Kurangi uap, partikel & animasi latar untuk HP lama</small></span><input type="checkbox" id="sLite" ${st.lite ? 'checked' : ''}></div>
       ${this.app.slot === 'main' ? `<div class="switch"><span>🏷️ Nama warkop <small style="display:block;font-weight:600;opacity:.7">${esc(this.s.warkopName || 'Mampir Dulu!')}</small></span><button class="chip btn" id="sName">Ganti</button></div>` : ''}
+      ${this.app.slot === 'main' && lsHas() ? `<button class="big-btn ghost" id="sNew" style="width:100%;margin-top:10px">🔄 Mulai Baru dari Awal</button>` : ''}
       <button class="rekam-link" id="sRekam">🎬 Mode Rekam</button>`;
   }
   bindSettings(root) {
@@ -293,6 +297,7 @@ export class UI {
     });
     const vb = root.querySelector('#sVib'); if (vb) vb.onchange = (e) => { st.vib = e.target.checked; this.app.save(); };
     const nm = root.querySelector('#sName'); if (nm) nm.onclick = () => { const back = this.onClose; this.onClose = null; this.askName(() => { this.showSettings(back); }, true, true); };
+    const nw = root.querySelector('#sNew'); if (nw) nw.onclick = () => this.confirmBox('Mulai dari awal?', 'Progres permainan utama sekarang akan hilang dan tidak bisa dikembalikan.', 'Mulai Baru', () => { this.onClose = null; this.app.newGame(); this.showIntro(); });
     const rk = root.querySelector('#sRekam'); if (rk) rk.onclick = () => { this.app.audio.play('page'); const back = this.onClose; this.onClose = null; this.showRekam(() => this.showSettings(back)); };
     const lt = root.querySelector('#sLite'); if (lt) lt.onchange = (e) => { st.lite = e.target.checked; this.app.applyAudioSettings(); this.app.save(); track('lite_mode', { on: st.lite }); };
   }
@@ -809,6 +814,7 @@ export class UI {
   }
 }
 
+function lsHas() { try { return !!localStorage.getItem('mampirdulu.save.v1'); } catch (e) { return false; } }
 function set(sel, txt) { const el = $(sel); if (el && el.textContent !== txt) el.textContent = txt; }
 function esc(t) { return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function money(n) { n = Math.round(n || 0); return (n < 0 ? '−' : '') + rp(Math.abs(n)); }
@@ -900,7 +906,8 @@ function ticketIcon() {
 }
 
 // Lukisan layar judul: gerobak warkop senja, uap, lampu, kucing, motor lewat
-export function drawTitleArt(x, w, h, t) {
+export function drawTitleArt(x, w, h, t, cyAt) {
+  const cy0 = cyAt ?? h * 0.56;
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b1d4a'); g.addColorStop(0.45, '#c2506a'); g.addColorStop(0.75, '#ff9a5a'); g.addColorStop(1, '#ffcf7a');
   x.fillStyle = g; x.fillRect(0, 0, w, h);
   // sinar berputar
@@ -910,14 +917,14 @@ export function drawTitleArt(x, w, h, t) {
   // bintang
   x.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 30; i++) { const sx = (i * 137) % w, sy = (i * 71) % (h * 0.35); if ((t * 1.5 + i) % 4 > 0.5) x.fillRect(sx, sy, 1.6, 1.6); }
   // siluet rumah
-  x.fillStyle = '#3a2a4a'; const base = h * 0.66;
+  x.fillStyle = '#3a2a4a'; const base = cy0 + h * 0.1;
   for (let i = 0, px = -20; px < w + 40; i++) { const bw = 60 + (i * 37) % 50, bh = 60 + (i * 53) % 70; x.fillRect(px, base - bh, bw, bh); x.fillStyle = 'rgba(255,214,130,.85)'; for (let j = 0; j < 3; j++) if ((i + j) % 2) x.fillRect(px + 10 + j * 16, base - bh + 14, 8, 10); x.fillStyle = '#3a2a4a'; px += bw + 4; }
   x.fillStyle = '#2a1f33'; x.fillRect(0, base, w, h - base);
   // motor lewat
   const mx = ((t * 120) % (w + 300)) - 150; x.fillStyle = '#1a1424'; x.beginPath(); x.arc(mx, base + 18, 8, 0, 7); x.arc(mx + 34, base + 18, 8, 0, 7); x.fill(); x.fillRect(mx - 4, base + 2, 40, 10);
   x.fillStyle = 'rgba(255,240,180,.6)'; x.beginPath(); x.moveTo(mx + 40, base + 6); x.lineTo(mx + 110, base - 6); x.lineTo(mx + 110, base + 22); x.fill();
   // gerobak warkop
-  const cw = Math.min(360, w * 0.86), cx = w / 2 - cw / 2, cy = h * 0.56;
+  const cw = Math.min(360, w * 0.86), cx = w / 2 - cw / 2, cy = cy0;
   x.fillStyle = '#7a4626'; x.fillRect(cx + 10, cy - 120, 8, 140); x.fillRect(cx + cw - 18, cy - 120, 8, 140);
   for (let i = 0; i < 10; i++) { x.fillStyle = i % 2 ? '#e2553a' : '#fff4e6'; x.fillRect(cx + i * cw / 10, cy - 140, cw / 10 + 1, 30); x.beginPath(); x.moveTo(cx + i * cw / 10, cy - 110); x.quadraticCurveTo(cx + (i + 0.5) * cw / 10, cy - 96, cx + (i + 1) * cw / 10, cy - 110); x.fill(); }
   // lampu gantung

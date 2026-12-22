@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.4.1 — 22 Desember 2026
+- **Menu utama lebih lega:** gambar warkop senja tampil penuh di atas tombol (ikut membesar di layar lebar). Hanya 2 tombol besar: Lanjutkan/Mulai dan Tantangan Harian. Menu lain jadi baris ikon bulat berlabel di bawah (Bebas dan Catatan muncul bila sudah terbuka).
+- **Mulai Baru** pindah ke Pengaturan, dengan konfirmasi agar progres tidak terhapus tanpa sengaja.
+
 ## v1.4.0 — 22 Desember 2026
 - **Pratinjau tautan:** gambar sampul 1200×630 (digambar dengan kode) muncul saat tautan game dibagikan di WhatsApp, IG, X, Facebook. Alamat gambar dan halaman memakai warkop.littlefindsbylia.my.id.
 - **Nama warkop:** pemain menamai warkopnya setelah cerita pembuka (pemain lama ditanya sekali saat melanjutkan). Nama tampil di papan meja, papan kios, ringkasan harian, dan kartu story. Bisa diganti di Pengaturan.
