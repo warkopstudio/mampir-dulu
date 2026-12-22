@@ -26,11 +26,14 @@ export class Audio {
     this.ctx = null; this.sound = true; this.music = true;
     this.vol = { music: 0.6, sfx: 0.8, amb: 0.6 };
     this.loops = {}; this.nextBar = 0; this.bar = 0;
+    this.bufs = {}; this.last = {}; this.voices = 0; this.musicBufs = {}; this.musicSrc = null; this.lite = false;
   }
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    const c = this.ctx = new AC();
+    // 'playback' = penyangga lebih besar: suara tidak putus-putus saat layar sedang berat
+    let c; try { c = new AC({ latencyHint: 'playback' }); } catch (e) { c = new AC(); }
+    this.ctx = c;
     this.master = c.createGain(); this.master.gain.value = 0.7;
     // kompresor lembut lalu pembatas (limiter) supaya tidak pernah pecah saat suara bertumpuk
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
@@ -39,12 +42,11 @@ export class Audio {
     this.sfx = c.createGain(); this.sfx.connect(this.master);
     this.amb = c.createGain(); this.amb.connect(this.master);
     this.mus = c.createGain(); this.mus.connect(this.master);
-    // gema ruang kecil untuk musik
-    this.rev = c.createConvolver(); this.rev.buffer = this.impulse(1.8, 2.5);
-    const revG = c.createGain(); revG.gain.value = 0.32; this.rev.connect(revG); revG.connect(this.mus);
-    this.musDry = c.createGain(); this.musDry.gain.value = 0.8;
-    this.musLP = c.createBiquadFilter(); this.musLP.type = 'lowpass'; this.musLP.frequency.value = 3200;
-    this.musDry.connect(this.musLP); this.musLP.connect(this.mus); this.musLP.connect(this.rev);
+    this.OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!this.OAC) { // cadangan: musik dirakit langsung (tanpa gema)
+      this.musDry = c.createGain(); this.musDry.gain.value = 0.8;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; this.musDry.connect(lp); lp.connect(this.mus);
+    }
     // derau: dibuat 4 detik lalu ujungnya disilang-pudarkan agar berulang mulus (tanpa bunyi klik)
     const mk = (gen) => {
       const sr = c.sampleRate, n = sr * 4, F = Math.floor(sr * 0.3);
@@ -69,7 +71,65 @@ export class Audio {
     this.loops.rainLow = this.noiseLoop(this.brown, 'lowpass', 300, 0.5, this.amb);
     this.nextCrackle = 0; this.nextBubble = 0; this.nextAmb = 0; this.nextCricket = 0; this.nextBird = 0;
     this.applyVolumes();
+    if (this.OAC) this.prerender();
   }
+  // ---------- semua efek suara & musik dibuat SEKALI di awal (tanpa merakit suara saat layar sibuk) ----------
+  withCtx(oc, dest, fn) {
+    const keep = { ctx: this.ctx, sfx: this.sfx, amb: this.amb, musDry: this.musDry };
+    this.ctx = oc; this.sfx = dest; this.amb = dest; this.musDry = dest;
+    try { fn(); } finally { Object.assign(this, keep); }
+  }
+  async renderSfx(key, name, arg, dur) {
+    const sr = this.ctx.sampleRate; const oc = new this.OAC(1, Math.ceil(sr * dur), sr);
+    const dest = oc.createGain(); dest.connect(oc.destination);
+    this.withCtx(oc, dest, () => this.playRaw(name, arg));
+    this.bufs[key] = await oc.startRendering();
+  }
+  async prerender() {
+    const list = [['tap', 0.15], ['drop', 0.45], ['egg', 0.4], ['drain', 0.7], ['sprinkle', 0.3], ['sizzleIn', 0.95], ['lift', 0.25], ['pour', 1.75], ['ice', 1.7], ['stir', 0.4], ['serve', 0.25],
+      ['kaching', 0.55], ['trash', 0.4], ['nope', 0.35], ['angry', 0.5], ['ping', 0.5], ['accept', 0.3], ['box', 0.3], ['fanfare', 1.1], ['fail', 0.75], ['meow', 0.6], ['arrive', 0.15], ['bell', 0.9], ['page', 0.25], ['thunder', 3.2], ['moto', 2.3]];
+    try {
+      for (const [n, d] of list) await this.renderSfx(n, n, undefined, d);
+      for (let i = 0; i <= 8; i++) await this.renderSfx('coin' + i, 'coin', i, 0.3);
+      for (let i = 2; i <= 10; i++) await this.renderSfx('combo' + i, 'combo', i, 0.35);
+      for (let i = 0; i < 4; i++) { await this.renderSfx('bubble' + i, 'bubble', i, 0.12); await this.renderSfx('bird' + i, 'bird', i, 0.7); }
+      await this.renderSfx('cricket', 'cricket', 0, 0.3);
+      for (const m of ['pagi', 'ramai', 'malam']) await this.renderMusic(m);
+    } catch (e) { /* tetap pakai cadangan */ }
+  }
+  barLen(mood) { return 4 * 60 / (mood === 'malam' ? 76 : mood === 'ramai' ? 112 : 92); }
+  async renderMusic(mood) {
+    if (this.musicBufs[mood]) return;
+    const sr = this.ctx.sampleRate, L = this.barLen(mood) * 8, tail = 2.2;
+    const oc = new this.OAC(1, Math.ceil(sr * (L + tail)), sr);
+    const out = oc.createGain(); out.connect(oc.destination);
+    const rev = oc.createConvolver(); { const n = Math.floor(sr * 1.6), b = oc.createBuffer(2, n, sr); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5); } rev.buffer = b; }
+    const revG = oc.createGain(); revG.gain.value = 0.32; rev.connect(revG); revG.connect(out);
+    const dry = oc.createGain(); dry.gain.value = 0.8; const lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+    dry.connect(lp); lp.connect(out); lp.connect(rev);
+    const keepBar = this.bar, keepNext = this.nextBar;
+    this.withCtx(oc, dry, () => { this.bar = 0; this.nextBar = 0; this.scheduleMusic(mood, L - this.barLen(mood) / 2); });
+    this.bar = keepBar; this.nextBar = keepNext;
+    const r = await oc.startRendering();
+    // gema di ujung disambung ke awal supaya putaran berulang mulus
+    const n = Math.floor(sr * L), buf = this.ctx.createBuffer(1, n, sr), d = buf.getChannelData(0), src = r.getChannelData(0);
+    d.set(src.subarray(0, n)); for (let i = 0; i < src.length - n && i < n; i++) d[i] += src[n + i];
+    this.musicBufs[mood] = buf;
+  }
+  startMusic(mood) {
+    const c = this.ctx, buf = this.musicBufs[mood]; if (!buf) return false;
+    if (this.musicSrc && this.musicSrc.mood === mood) return true;
+    const t = c.currentTime;
+    if (this.musicSrc) { const old = this.musicSrc; old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 1.6); old.src.stop(t + 1.7); }
+    const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.6);
+    src.connect(g); g.connect(this.mus); src.start(t + 0.05);
+    this.musicSrc = { src, g, mood };
+    return true;
+  }
+  stopMusic() { if (!this.musicSrc) return; const t = this.ctx.currentTime, m = this.musicSrc; m.g.gain.setTargetAtTime(0, t, 0.3); m.src.stop(t + 1.5); this.musicSrc = null; }
+  suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => { }); }
+  resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => { }); }
   impulse(sec, decay) {
     const c = this.ctx, n = Math.floor(c.sampleRate * sec), buf = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
@@ -129,7 +189,26 @@ export class Audio {
 
   play(name, arg) {
     if (!this.ctx || !this.sound) return;
+    const key = name === 'coin' ? 'coin' + Math.min(8, arg || 0) : name === 'combo' ? 'combo' + Math.max(2, Math.min(10, arg || 2)) : name;
+    const buf = this.bufs[key];
+    if (!buf) return this.playRaw(name, arg);
+    const c = this.ctx, now = c.currentTime;
+    // bunyi yang sama tidak menumpuk, dan jumlah suara bersamaan dibatasi
+    if (now - (this.last[key] ?? -1) < 0.04) return;
+    if (this.voices >= 12 && !['fanfare', 'kaching', 'fail', 'bell'].includes(name)) return;
+    this.last[key] = now;
+    const src = c.createBufferSource(); src.buffer = buf;
+    let out = ['thunder', 'moto', 'cricket'].includes(name) || key.startsWith('bird') ? this.amb : this.sfx;
+    if (name === 'moto' && c.createStereoPanner) { const p = c.createStereoPanner(), d = Math.random() < 0.5 ? -1 : 1; p.pan.setValueAtTime(-d, now); p.pan.linearRampToValueAtTime(d, now + 2); p.connect(out); out = p; }
+    src.connect(out); this.voices++; src.onended = () => { this.voices--; try { src.disconnect(); } catch (e) { } };
+    src.start(now);
+  }
+  playRaw(name, arg) {
+    if (!this.ctx) return;
     switch (name) {
+      case 'bubble': this.tone(180 + (arg || 0) * 60, 0.06, { vol: 0.04, slide: 1.8 }); break;
+      case 'bird': { const f = 2600 + (arg || 0) * 450; for (let k = 0; k < 2 + ((arg || 0) % 3); k++) this.tone(f * (1 + k * 0.08), 0.09, { vol: 0.03, slide: 1.25, delay: k * 0.12, out: this.amb }); break; }
+      case 'cricket': for (let k = 0; k < 3; k++) this.tone(4300, 0.04, { vol: 0.018, delay: k * 0.07, out: this.amb }); break;
       case 'tap': this.tone(900, 0.05, { type: 'triangle', vol: 0.1 }); break;
       case 'drop': this.noise(0.3, { type: 'lowpass', freq: 900, vol: 0.3, attack: 0.008, buf: this.brown }); this.tone(220, 0.15, { vol: 0.12, slide: 0.5 }); break;
       case 'egg': this.tone(1300, 0.04, { type: 'square', vol: 0.05 }); this.noise(0.25, { type: 'bandpass', freq: 3000, vol: 0.14, delay: 0.04 }); break;
@@ -184,11 +263,11 @@ export class Audio {
 
   // ---------- musik: tiga suasana, dijadwalkan ke depan supaya tidak tersendat ----------
   // pagi/siang: akustik warung (ukulele, suling, bas, shaker); ramai: lebih cepat dengan kendang & tepuk; malam: lo-fi piano elektrik
-  scheduleMusic(mood) {
+  scheduleMusic(mood, until) {
     const c = this.ctx;
     const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
     if (this.nextBar < c.currentTime) this.nextBar = c.currentTime + 0.1;
-    while (this.nextBar < c.currentTime + 1.4) {
+    while (this.nextBar < until) {
       const t0 = this.nextBar; const i = this.bar++;
       const style = mood;
       if (style === 'malam') {
@@ -248,18 +327,19 @@ export class Audio {
     this.level('crowd', st.open ? (evening ? 0.14 : night ? 0.06 : 0.07) * (1 + st.busy * 0.6) : 0);
     this.level('rain', st.rain * 0.32, 1.5);
     this.level('rainLow', st.rain * 0.4, 1.5);
-    if (st.pots > 0 && now > this.nextBubble) { this.nextBubble = now + 0.08 + Math.random() * 0.2 / st.pots; this.tone(180 + Math.random() * 220, 0.06, { vol: 0.04, slide: 1.8 }); }
-    if (st.scene) {
+    const ready = !!this.bufs.cricket; // efek suasana hanya diputar dari rekaman yang sudah jadi
+    if (ready && st.pots > 0 && now > this.nextBubble) { this.nextBubble = now + (this.lite ? 0.35 : 0.14) + Math.random() * 0.25 / st.pots; this.play('bubble' + Math.floor(Math.random() * 4)); }
+    if (st.scene && ready) {
       // burung pagi
-      if (morning && !st.rain && now > this.nextBird) { this.nextBird = now + 1.2 + Math.random() * 3; const f = 2600 + Math.random() * 1600; for (let k = 0; k < 2 + Math.floor(Math.random() * 3); k++) this.tone(f * (1 + k * 0.08), 0.09, { vol: 0.03, slide: 1.25, delay: k * 0.12, out: this.amb }); }
+      if (morning && !st.rain && now > this.nextBird) { this.nextBird = now + (this.lite ? 4 : 1.6) + Math.random() * 3; this.play('bird' + Math.floor(Math.random() * 4)); }
       // jangkrik malam
-      if (night && now > this.nextCricket) { this.nextCricket = now + 0.9 + Math.random() * 0.6; for (let k = 0; k < 3; k++) this.tone(4300, 0.04, { vol: 0.018, delay: k * 0.07, out: this.amb }); }
+      if (night && now > this.nextCricket) { this.nextCricket = now + (this.lite ? 2.2 : 1.0) + Math.random() * 0.6; this.play('cricket'); }
       // motor lewat
-      if (st.open && now > this.nextAmb) { this.nextAmb = now + (evening ? 3 : 5) + Math.random() * 5; if (!st.rain || Math.random() < 0.4) this.motor(); }
+      if (st.open && now > this.nextAmb) { this.nextAmb = now + (evening ? 3 : 5) + Math.random() * 5 + (this.lite ? 4 : 0); if (!st.rain || Math.random() < 0.4) this.play('moto'); }
     }
     if (this.music && st.musicOn) {
-      if (this.mood !== st.mood) { this.mood = st.mood; this.bar = 0; }
-      this.scheduleMusic(this.mood);
-    }
+      if (this.OAC) this.startMusic(st.mood);
+      else { if (this.mood !== st.mood) { this.mood = st.mood; this.bar = 0; } this.scheduleMusic(this.mood, this.ctx.currentTime + 2.5); }
+    } else if (this.musicSrc) this.stopMusic();
   }
 }

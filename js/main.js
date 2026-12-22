@@ -39,10 +39,12 @@ class App {
     });
     this.ui = new UI(this);
     window.addEventListener('resize', () => this.layout());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); this.exitPoint(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); this.exitPoint(); this.audio.suspend(); } else { this.audio.resume(); this.pfPrev = null; } });
     window.addEventListener('pagehide', () => { this.save(); this.exitPoint(); });
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installEvt = e; });
     initAnalytics();
+    this.guardHistory();
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.ui.backPressed(); });
     this.layout();
     this.boot();
     this.last = performance.now();
@@ -147,6 +149,29 @@ class App {
     return true;
   }
   ensureSeed() { if (!lsGet(KEY_SEED) && this.s && this.s.ended === 'menang') { (this.s.unlocked ||= {}).bebas = true; lsSet(KEY_SEED, JSON.stringify(this.s)); } }
+  // tombol back browser / HP: jangan langsung keluar, tanya dulu
+  guardHistory() {
+    try { history.replaceState({ md: 'base' }, ''); history.pushState({ md: 'guard' }, ''); } catch (e) { }
+    window.addEventListener('popstate', () => {
+      if (this.exiting) return;
+      try { history.pushState({ md: 'guard' }, ''); } catch (e) { }
+      this.ui.backPressed();
+    });
+  }
+  exitGame() {
+    this.save(); this.exitPoint(); track('exit_game', {});
+    this.exiting = true; this.audio.suspend();
+    try { window.close(); } catch (e) { }
+    try { history.go(-2); } catch (e) { }
+    setTimeout(() => { this.exiting = false; this.ui.showBye(); }, 600);
+  }
+  discardReplay() {
+    const back = this.mainBack === 'bebas' ? KEY_BEBAS : KEY;
+    const st = lsGet(back) || lsGet(KEY);
+    this.slot = this.mainBack === 'bebas' ? 'bebas' : 'main';
+    if (st) { this.s = st; G.syncBabak(st); }
+    this.r.bgKey = '';
+  }
   bebasInfo() { return { unlocked: !!lsGet(KEY_SEED), save: lsGet(KEY_BEBAS) }; }
   startBebas(fresh) {
     if (this.slot === 'main') this.save();
@@ -206,9 +231,23 @@ class App {
   }
   applyAudioSettings() {
     const st = this.s.settings;
-    setLite(!!st.lite); this.r.lite = !!st.lite;
+    setLite(!!st.lite); this.r.lite = !!st.lite; this.audio.lite = !!st.lite;
     this.audio.sound = st.sound !== false; this.audio.music = st.music !== false;
     this.audio.setVolumes({ music: st.musicVol ?? 0.6, sfx: st.sfxVol ?? 0.8, amb: st.ambVol ?? 0.6 });
+  }
+  // HP kewalahan (frame lambat terus-menerus) → nyalakan Mode ringan otomatis, sekali saja
+  perfWatch(now) {
+    const st = this.s.settings; if (st.lite || st.liteAuto || this.ui.paused()) { this.pfPrev = now; return; }
+    const ft = this.pfPrev ? now - this.pfPrev : 16; this.pfPrev = now;
+    if (ft > 2500) return; // tab baru kembali aktif
+    this.pfEma = (this.pfEma ?? 16) * 0.95 + ft * 0.05;
+    // waktu frame lambat (>45 ms, di bawah ~22 fps) dikumpulkan; frame lancar menguranginya
+    this.pfSlow = Math.max(0, (this.pfSlow || 0) + (this.pfEma > 38 ? ft : -ft * 0.5));
+    if (this.pfSlow > 8000) {
+      st.lite = true; st.liteAuto = true; this.applyAudioSettings(); this.save();
+      this.ui.toast('🪶 HP terasa berat, Mode ringan dinyalakan otomatis. Bisa dimatikan di Pengaturan.', '', 4);
+      track('lite_auto', {});
+    }
   }
   vib(ms) { if (this.s?.settings?.vib === false) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } }
 
@@ -310,6 +349,7 @@ class App {
     if (s) {
       const running = (s.phase === 'buka' || s.phase === 'tutup') && !this.ui.paused();
       if (running) {
+        this.perfWatch(now);
         G.update(s, dt);
         this.guideTick();
         this.tutorialTick();

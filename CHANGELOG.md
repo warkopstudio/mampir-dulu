@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3.1 — 22 Desember 2026
+- **Suara tidak pecah lagi:** semua efek suara dan ketiga musik dibuat sekali di awal (saat layar judul) lalu tinggal diputar ulang, jadi tidak ada suara yang dirakit saat layar sedang sibuk. Bunyi yang sama tidak menumpuk, suara bersamaan dibatasi 12, penyangga audio diperbesar, dan suara berhenti saat aplikasi ditinggalkan.
+- **Mode ringan otomatis:** bila HP terus-menerus kewalahan, Mode ringan menyala sendiri (sekali, bisa dimatikan di Pengaturan).
+- **Tombol jeda** kini di pojok kanan atas area warung, selalu terlihat di semua lebar layar (diuji 360–1920 px).
+- **Konfirmasi keluar:** tombol back browser/HP (dan Esc di laptop) menampilkan "Keluar ke menu utama? Progres tersimpan." dengan Batal/Keluar; Simpan & Keluar di menu jeda juga bertanya dulu; menu utama punya tombol Keluar dengan konfirmasi.
+
 ## v1.3.0 — 22 Desember 2026
 - **Layar tamat Babak 1:** adegan serah kunci kios oleh pemilik kios, statistik perjalanan (lama hari, total untung, pembeli, resep, bintang, combo, langganan), lalu lanjut ke Babak 2.
 - **Babak 2 · Kios Depan Gang (14 hari):** kios di mulut gang menghadap jalan raya yang lebih ramai (ruko, mobil & motor), papan nama kios, 4 kursi konter + 2 meja bundar (8 kursi). Saldo di atas biaya sewa kios Rp1.000.000 dibawa, ditambah amplop selamatan Rp100.000. Resep, langganan, upgrade, keramaian & rating ikut pindah. Target Rp2.200.000 untuk membuka warkop 24 jam (Babak 3 ditampilkan "segera").

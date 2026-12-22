@@ -19,7 +19,39 @@ export class UI {
     $('#bJeda').onclick = () => { app.audio.play('page'); this.showPause(); };
   }
   get s() { return this.app.s; }
-  paused() { return !!this.modal && !this.modalClear; }
+  // ---------------- Konfirmasi (di atas semua lapisan) ----------------
+  confirmBox(text, sub, okLabel, onOk, onCancel) {
+    const el = $('#confirm'); el.classList.remove('hidden');
+    el.innerHTML = `<div class="cbox"><p>${text}</p>${sub ? `<p class="muted">${sub}</p>` : ''}<div class="row"><button class="big-btn ghost" data-c="no">Batal</button><button class="big-btn" data-c="ok">${okLabel}</button></div></div>`;
+    this.confirmOpen = true;
+    const close = () => { el.classList.add('hidden'); el.innerHTML = ''; this.confirmOpen = false; };
+    this.confirmClose = () => { close(); onCancel && onCancel(); };
+    el.querySelector('[data-c="no"]').onclick = () => { this.app.audio.play('tap'); this.confirmClose(); };
+    el.querySelector('[data-c="ok"]').onclick = () => { this.app.audio.play('page'); close(); onOk(); };
+    el.onclick = (e) => { if (e.target === el) this.confirmClose(); };
+  }
+  quitToMenu() {
+    const s = this.s;
+    if (s && s.replay) { this.app.discardReplay(); this.showTitle(true); return; }
+    this.app.save(); this.app.exitPoint(); this.app.backToMain(); this.showTitle(true);
+  }
+  askQuitToMenu() {
+    const s = this.s;
+    this.confirmBox('Keluar ke menu utama?', s && s.replay ? 'Hasil ulang hari ini tidak dicatat.' : 'Progres tersimpan.', 'Keluar', () => this.quitToMenu());
+  }
+  askExitGame() { this.confirmBox('Keluar dari Mampir Dulu?', 'Progres tersimpan. Sampai jumpa besok!', 'Keluar', () => this.app.exitGame()); }
+  backPressed() {
+    if (this.confirmOpen) return this.confirmClose();
+    if (this.overlay.querySelector('.title-sheet')) return this.askExitGame();
+    const x = this.modal && this.overlay.querySelector('.close'); if (x) { this.app.audio.play('tap'); return this.close(); } // tutup lembar kecil dulu (Kelola, Pengaturan, dll.)
+    if (this.overlay.querySelector('.bye')) return;
+    this.askQuitToMenu();
+  }
+  showBye() {
+    const el = this.open(`<div class="bye" style="text-align:center"><div style="font-size:56px">👋🏪</div><h2>Sampai jumpa!</h2><p>Progres sudah tersimpan. Kamu bisa menutup tab atau aplikasi ini sekarang.</p><button class="big-btn green" data-a="back">Main Lagi</button></div>`, { cls: 'sheet card' });
+    el.querySelector('[data-a="back"]').onclick = () => { try { history.pushState({ md: 'guard' }, ''); } catch (e) { } this.showTitle(true); };
+  }
+  paused() { return (!!this.modal && !this.modalClear) || !!this.confirmOpen; }
 
   // ---------------- HUD ----------------
   hud(dt) {
@@ -107,6 +139,7 @@ export class UI {
           ${this.app.bebasInfo().unlocked || Object.keys(s.records?.days || {}).length ? `<div class="row" style="gap:8px">${this.app.bebasInfo().unlocked ? `<button class="big-btn ghost" data-a="bebas" style="flex:1">🌙 Mode Bebas</button>` : ''}${Object.keys(s.records?.days || {}).length ? `<button class="big-btn ghost" data-a="rec" style="flex:1">⭐ Catatan Hari</button>` : ''}</div>` : ''}
           <div class="row" style="gap:8px"><button class="big-btn ghost" data-a="how" style="flex:1">📖 Cara Main</button><button class="big-btn ghost" data-a="set" style="flex:1">⚙ Pengaturan</button></div>
           <button class="big-btn ghost follow" data-a="follow">📺 Ikuti Kami · Kos Tanggal Tua</button>
+          <button class="big-btn ghost" data-a="exit">🚪 Keluar</button>
         </div>
         <div class="ver">created by : @littlefindsbylia</div>
       </div></div>`, { cls: 'title-sheet', clear: false });
@@ -121,6 +154,7 @@ export class UI {
     el.querySelector('[data-a="set"]').onclick = () => { this.app.audio.init(); this.showSettings(() => this.showTitle(hasSave)); };
     el.querySelector('[data-a="follow"]').onclick = () => { this.app.audio.init(); this.showFollow(() => this.showTitle(hasSave)); };
     const bb = el.querySelector('[data-a="bebas"]'); if (bb) bb.onclick = () => { this.app.audio.init(); this.showBebas(); };
+    el.querySelector('[data-a="exit"]').onclick = () => this.askExitGame();
     const rc = el.querySelector('[data-a="rec"]'); if (rc) rc.onclick = () => { this.app.audio.init(); this.showRecords(() => this.showTitle(hasSave)); };
   }
   contLabel() {
@@ -191,7 +225,7 @@ export class UI {
       <button class="big-btn ghost" data-a="quit" style="width:100%;margin-top:8px">💾 Simpan & Keluar ke Menu</button>`, { cls: 'sheet card' });
     el.querySelector('[data-a="cont"]').onclick = () => { this.close(); };
     el.querySelector('[data-a="set"]').onclick = () => this.showSettings(() => this.showPause());
-    el.querySelector('[data-a="quit"]').onclick = () => { this.app.save(); this.app.exitPoint(); if (s.replay) { if (confirm('Keluar dari ulang hari? Hasil hari ini tidak dicatat.')) { this.app.s = null; this.app.boot(); } return; } this.app.backToMain(); this.showTitle(true); };
+    el.querySelector('[data-a="quit"]').onclick = () => this.askQuitToMenu();
     this.bindFeedback(el, 'pause');
   }
   // ---------------- Pasang di layar HP ----------------
