@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.1 — 22 Desember 2026
+- **Suara menggoreng halus:** desis wajan dibuat ulang dari letupan minyak kecil yang dihaluskan, bukan derau putih kasar; letupan acak yang membuat suara pecah dihapus. Tetap jernih walau 4 wajan, 3 panci, dan hujan deras berbunyi bersamaan (diuji tanpa clipping).
+- Efek keras lain (jatuh, buang, kardus, tiriskan, petir, halaman) dilunakkan; batas akhir (limiter) disetel ulang.
+- Teks di layar judul diganti menjadi "created by : @littlefindsbylia".
+
 ## v1.2.0 — 22 Desember 2026
 - **Suara hujan halus:** loop derau mulus 4 detik dengan sambungan disilang, limiter di ujung rantai, suara cuaca masuk dan keluar perlahan. Tidak ada lagi bunyi kresek.
 - **Musik baru (dibuat dengan kode):** tiga suasana yang berganti otomatis: pagi santai (ukulele + suling), jam ramai (lebih cepat, kendang + tepuk), malam lo-fi (piano elektrik).

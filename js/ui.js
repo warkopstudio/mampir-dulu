@@ -106,7 +106,7 @@ export class UI {
           <div class="row" style="gap:8px"><button class="big-btn ghost" data-a="how" style="flex:1">📖 Cara Main</button><button class="big-btn ghost" data-a="set" style="flex:1">⚙ Pengaturan</button></div>
           <button class="big-btn ghost follow" data-a="follow">📺 Ikuti Kami · Kos Tanggal Tua</button>
         </div>
-        <div class="ver">v${D.VERSION} · versi uji · semua gambar & suara dibuat dengan kode</div>
+        <div class="ver">created by : @littlefindsbylia</div>
       </div></div>`, { cls: 'title-sheet', clear: false });
     this.titleAnim(el.querySelector('#titleArt'));
     el.querySelector('[data-a="new"]').onclick = () => {
@@ -382,7 +382,7 @@ export class UI {
           <li>🧾 Tiket pesanan di rel atas dapur berisi nama menu lengkap & langkah yang sudah beres. Ketuk tiket untuk menandai pembelinya.</li>
           <li>⚡ Layani cepat berturut-turut untuk <b>combo</b> dan tip.</li></ul></div>
         <button class="sbtn red" id="sReset">Mulai ulang dari hari 1</button>
-        <p class="muted">Mampir Dulu! v${D.VERSION} · versi uji. Gambar, musik & suara dibuat dengan kode. Merek di game ini fiktif.</p>`;
+        <p class="muted">Mampir Dulu! v${D.VERSION} · created by : @littlefindsbylia · Merek di game ini fiktif.</p>`;
       this.bindSettings(body);
       $('#sReset', body).onclick = () => { if (confirm('Yakin mulai ulang? Semua progres hilang.')) { this.close(); this.app.newGame(); this.showIntro(); } };
     }

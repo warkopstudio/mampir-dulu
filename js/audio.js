@@ -3,6 +3,24 @@
 //  v1.1: musik lo-fi hangat (piano elektrik, bas lembut, sapuan drum),
 //  suasana berlapis sesuai waktu: pagi, siang, sore, malam, hujan.
 // ============================================================
+function genFry(a, sr) {
+  // desis dasar lembut (derau putih disaring lolos-tinggi satu kutub)
+  let hp = 0, prev = 0;
+  for (let i = 0; i < a.length; i++) { const x = Math.random() * 2 - 1; hp = 0.92 * (hp + x - prev); prev = x; a[i] = hp * 0.05; }
+  // letupan minyak: banyak letupan kecil, sesekali letupan besar
+  const addPop = (pos, f, len, amp) => {
+    const n = Math.floor(len * sr), att = Math.max(2, Math.floor(0.00025 * sr)), w = 2 * Math.PI * f / sr, ph = Math.random() * 6.28;
+    for (let k = 0; k < n && pos + k < a.length; k++) {
+      const env = (k < att ? 0.5 - 0.5 * Math.cos(Math.PI * k / att) : 1) * Math.exp(-5 * k / n);
+      a[pos + k] += Math.sin(ph + w * k) * env * amp;
+    }
+  };
+  const dur = a.length / sr;
+  for (let i = 0, N = Math.floor(dur * 220); i < N; i++) addPop(Math.floor(Math.random() * a.length), 2200 + Math.random() * 4200, 0.0008 + Math.random() * 0.0025, 0.04 + Math.pow(Math.random(), 3) * 0.35);
+  for (let i = 0, N = Math.floor(dur * 18); i < N; i++) addPop(Math.floor(Math.random() * a.length), 700 + Math.random() * 900, 0.004 + Math.random() * 0.006, 0.05 + Math.random() * 0.12);
+  for (let i = 0; i < a.length; i++) a[i] = Math.tanh(a[i] * 1.3);
+}
+
 export class Audio {
   constructor() {
     this.ctx = null; this.sound = true; this.music = true;
@@ -13,10 +31,10 @@ export class Audio {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = this.ctx = new AC();
-    this.master = c.createGain(); this.master.gain.value = 0.78;
+    this.master = c.createGain(); this.master.gain.value = 0.7;
     // kompresor lembut lalu pembatas (limiter) supaya tidak pernah pecah saat suara bertumpuk
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
-    const lim = c.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.12;
     this.master.connect(comp); comp.connect(lim); lim.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.connect(this.master);
     this.amb = c.createGain(); this.amb.connect(this.master);
@@ -40,8 +58,10 @@ export class Audio {
     this.white = mk(a => { for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; });
     this.brown = mk(a => { let l = 0; for (let i = 0; i < a.length; i++) { l = 0.985 * l + 0.06 * (Math.random() * 2 - 1); a[i] = l; } });
     this.pink = mk(a => { let b0 = 0, b1 = 0, b2 = 0; for (let i = 0; i < a.length; i++) { const x = Math.random() * 2 - 1; b0 = 0.997 * b0 + x * 0.029591; b1 = 0.985 * b1 + x * 0.032534; b2 = 0.95 * b2 + x * 0.048056; a[i] = b0 + b1 + b2 + x * 0.05; } });
+    // suara menggoreng: desis lembut + letupan minyak kecil yang sudah dihaluskan (bukan derau putih kasar)
+    this.fry = mk(a => genFry(a, c.sampleRate));
     // lapisan berulang
-    this.loops.sizzle = this.noiseLoop(this.white, 'bandpass', 5200, 0.8, this.sfx);
+    this.loops.sizzle = this.noiseLoop(this.fry, 'lowpass', 8500, 0.5, this.sfx);
     this.loops.boil = this.noiseLoop(this.brown, 'lowpass', 520, 1, this.sfx);
     this.loops.street = this.noiseLoop(this.pink, 'lowpass', 420, 0.6, this.amb);
     this.loops.crowd = this.noiseLoop(this.pink, 'bandpass', 700, 1.4, this.amb);
@@ -111,11 +131,11 @@ export class Audio {
     if (!this.ctx || !this.sound) return;
     switch (name) {
       case 'tap': this.tone(900, 0.05, { type: 'triangle', vol: 0.1 }); break;
-      case 'drop': this.noise(0.3, { type: 'lowpass', freq: 900, vol: 0.4, buf: this.brown }); this.tone(220, 0.15, { vol: 0.12, slide: 0.5 }); break;
+      case 'drop': this.noise(0.3, { type: 'lowpass', freq: 900, vol: 0.3, attack: 0.008, buf: this.brown }); this.tone(220, 0.15, { vol: 0.12, slide: 0.5 }); break;
       case 'egg': this.tone(1300, 0.04, { type: 'square', vol: 0.05 }); this.noise(0.25, { type: 'bandpass', freq: 3000, vol: 0.14, delay: 0.04 }); break;
-      case 'drain': this.noise(0.55, { type: 'bandpass', freq: 1800, q: 0.7, vol: 0.32, sweep: 600 }); break;
+      case 'drain': this.noise(0.55, { type: 'bandpass', freq: 1800, q: 0.7, vol: 0.22, attack: 0.03, sweep: 600 }); break;
       case 'sprinkle': for (let i = 0; i < 4; i++) this.tone(2500 + Math.random() * 1500, 0.03, { type: 'square', vol: 0.025, delay: i * 0.03 }); break;
-      case 'sizzleIn': this.noise(0.6, { type: 'highpass', freq: 3500, vol: 0.4 }); break;
+      case 'sizzleIn': this.noise(0.8, { type: 'lowpass', freq: 7000, q: 0.5, vol: 0.32, buf: this.fry, attack: 0.04 }); break;
       case 'lift': this.tone(700, 0.06, { type: 'triangle', vol: 0.1 }); this.tone(1050, 0.08, { type: 'triangle', vol: 0.09, delay: 0.05 }); break;
       case 'pour': this.noise(1.6, { type: 'bandpass', freq: 900, q: 2, vol: 0.16, sweep: 1600, attack: 0.05 }); break;
       case 'ice': for (let i = 0; i < 3; i++) this.tone(2200 + i * 400, 0.12, { vol: 0.1, delay: i * 0.07 }); this.noise(1.4, { type: 'bandpass', freq: 1100, q: 2, vol: 0.13, delay: 0.2, sweep: 1800 }); break;
@@ -124,19 +144,19 @@ export class Audio {
       case 'coin': { const c = arg || 0; const f = 1400 + Math.min(8, c) * 60; this.tone(f, 0.07, { type: 'square', vol: 0.04 }); this.tone(f * 1.5, 0.16, { type: 'triangle', vol: 0.06, delay: 0.05 }); break; }
       case 'kaching': this.tone(1318, 0.1, { type: 'triangle', vol: 0.1 }); this.tone(1760, 0.1, { type: 'triangle', vol: 0.1, delay: 0.07 }); this.tone(2637, 0.3, { type: 'sine', vol: 0.1, delay: 0.14 }); break;
       case 'combo': { const n = Math.min(10, arg || 2); for (let i = 0; i < 3; i++) this.tone(523 * Math.pow(1.06, n * 2 + i * 4), 0.12, { type: 'triangle', vol: 0.1, delay: i * 0.06 }); break; }
-      case 'trash': this.noise(0.25, { type: 'lowpass', freq: 600, vol: 0.35, buf: this.brown }); this.tone(160, 0.12, { vol: 0.16, slide: 0.6 }); break;
+      case 'trash': this.noise(0.25, { type: 'lowpass', freq: 600, vol: 0.28, attack: 0.006, buf: this.brown }); this.tone(160, 0.12, { vol: 0.16, slide: 0.6 }); break;
       case 'nope': this.tone(260, 0.1, { type: 'triangle', vol: 0.09 }); this.tone(200, 0.14, { type: 'triangle', vol: 0.08, delay: 0.09 }); break;
       case 'angry': this.tone(330, 0.35, { type: 'sawtooth', vol: 0.04, slide: 0.55 }); break;
       case 'ping': this.tone(1568, 0.12, { vol: 0.16 }); this.tone(2093, 0.25, { vol: 0.14, delay: 0.12 }); break;
       case 'accept': this.tone(880, 0.08, { vol: 0.13 }); this.tone(1320, 0.12, { vol: 0.13, delay: 0.07 }); break;
-      case 'box': this.noise(0.15, { type: 'lowpass', freq: 400, vol: 0.45, buf: this.brown }); this.tone(130, 0.1, { vol: 0.2 }); break;
+      case 'box': this.noise(0.15, { type: 'lowpass', freq: 400, vol: 0.32, attack: 0.006, buf: this.brown }); this.tone(130, 0.1, { vol: 0.2 }); break;
       case 'fanfare': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.28, { type: 'triangle', vol: 0.12, delay: i * 0.09 })); this.tone(1568, 0.6, { vol: 0.08, delay: 0.38 }); break;
       case 'fail': [392, 349, 311].forEach((f, i) => this.tone(f, 0.3, { type: 'triangle', vol: 0.1, delay: i * 0.15 })); break;
       case 'meow': this.tone(700, 0.35, { type: 'sawtooth', vol: 0.035, slide: 1.4 }); this.tone(900, 0.3, { vol: 0.05, delay: 0.15, slide: 0.6 }); break;
       case 'arrive': this.tone(1200, 0.05, { vol: 0.03 }); break;
       case 'bell': this.tone(1760, 0.8, { vol: 0.08 }); this.tone(2637, 0.5, { vol: 0.04, delay: 0.02 }); break;
-      case 'thunder': this.noise(3, { type: 'lowpass', freq: 380, vol: 0.45, buf: this.brown, out: this.amb, sweep: 70, attack: 0.08 }); break;
-      case 'page': this.noise(0.15, { type: 'highpass', freq: 3000, vol: 0.1 }); break;
+      case 'thunder': this.noise(3, { type: 'lowpass', freq: 380, vol: 0.36, buf: this.brown, out: this.amb, sweep: 70, attack: 0.08 }); break;
+      case 'page': this.noise(0.15, { type: 'bandpass', freq: 3200, q: 0.7, vol: 0.07, attack: 0.01 }); break;
       case 'moto': this.motor(); break;
     }
   }
@@ -220,7 +240,7 @@ export class Audio {
   tick(dt, st) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.level('sizzle', st.wok * 0.1);
+    this.level('sizzle', st.wok > 0 ? 0.28 * Math.min(1.8, Math.sqrt(st.wok)) : 0, 0.15);
     this.level('boil', st.pots * 0.15);
     const tod = st.minute;
     const morning = tod < 600, evening = tod >= 960 && tod < 1180, night = tod >= 1180;
@@ -228,7 +248,6 @@ export class Audio {
     this.level('crowd', st.open ? (evening ? 0.14 : night ? 0.06 : 0.07) * (1 + st.busy * 0.6) : 0);
     this.level('rain', st.rain * 0.32, 1.5);
     this.level('rainLow', st.rain * 0.4, 1.5);
-    if (st.wok > 0 && now > this.nextCrackle) { this.nextCrackle = now + 0.04 + Math.random() * 0.12; this.noise(0.03, { type: 'highpass', freq: 4000 + Math.random() * 3000, vol: 0.1 + st.wok * 0.035 }); }
     if (st.pots > 0 && now > this.nextBubble) { this.nextBubble = now + 0.08 + Math.random() * 0.2 / st.pots; this.tone(180 + Math.random() * 220, 0.06, { vol: 0.04, slide: 1.8 }); }
     if (st.scene) {
       // burung pagi
