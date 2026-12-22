@@ -165,3 +165,10 @@ input.code { width: 100%; padding: 10px; border-radius: 10px; border: 2px solid 
 .slider { display: grid; grid-template-columns: 120px 1fr; align-items: center; background: #fff; padding: 10px 12px; border-radius: 12px; margin: 6px 0; font-weight: 800; }
 .slider input { width: 100%; accent-color: var(--red); }
 .sheet { max-width: 560px; }
+
+/* v1.2.0 */
+.big-btn.red { background: linear-gradient(180deg, #ff5a4e, #c62828); color: #fff; box-shadow: 0 5px 0 #8e1b1b, var(--shadow); }
+.big-btn.follow { font-size: 14px; }
+.promo-line { display: block; text-align: center; margin-top: 12px; font-size: 12.5px; font-weight: 700; color: #8d5a3b; text-decoration: none; opacity: .9; }
+.promo-line b { color: #c62828; }
+#bJeda { min-width: 34px; justify-content: center; }

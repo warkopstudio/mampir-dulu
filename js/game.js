@@ -300,6 +300,7 @@ export function openShop(s) {
   s.kitchen.rack = [];
   for (const kk of ['pots', 'bowls', 'wok', 'glasses']) s.kitchen[kk] = s.kitchen[kk].map(() => null);
   if (s.event === 'kritikus') s.dayStats.mysteryPlan = ri(s, 0, 2);
+  s.guide = (s.day === 1 && !s.tut.guided) ? { active: true, spawned: false, cid: null } : null;
   emit({ t: 'open' });
 }
 
@@ -673,6 +674,11 @@ function spawnLogic(s, dt, ph) {
   if (!ph) return;
   const rate = ph.rate * arrivalMult(s, ph);
   const active = s.customers.filter(c => !c.ojek && (c.st === 'order' || c.st === 'ask' || c.st === 'walk' || c.st === 'queue')).length;
+  // tutorial terpandu hari 1: hanya satu pembeli contoh sampai tutorial selesai
+  if (s.guide && s.guide.active) {
+    if (!s.guide.spawned && s.clock > 2) { s.guide.spawned = true; const c = spawnCustomer(s, ph, false, { type: 'mahasiswa', order: ['mi:rebus:t1:c0:k0', 'dr:esTeh'] }); if (c) { c.guide = true; s.guide.cid = c.id; } }
+    return;
+  }
   // jaga agar tak terlalu lama sepi: bila jeda terlalu panjang, satu pembeli datang
   const maxGap = ph.rush ? 18 : 34;
   const due = s.clock - (s.dayStats.lastArrival || 0) > maxGap;
@@ -792,6 +798,7 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
   let type = forced?.type || wpick(s, types);
   let c = { id: s.nextCid++, type, look: genLook(s, type), st: 'walk', t: 0, seat: null, order: [], arrivedAt: s.clock, mood: 'neutral' };
   // pelanggan tetap / KTT / misterius
+  if (forced && forced.order) { c.order = []; }
   if (!forced && !inGroup) {
     const regs = D.REGULARS.filter(r => !ds.regularsSeen[r.id]);
     if (regs.length && rng(s) < 0.09) {
@@ -811,7 +818,7 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
   // pesanan
   const tua = isTanggalTua(s.day);
   const spendMul = D.CUSTOMER_TYPES[c.type].spend * (tua ? D.DEMAND.tanggalTua.spend : D.DEMAND.tanggalMuda.spend);
-  let wanted = c.lima ? ['dr:esTeh'] : c.fav ? (rng(s) < 0.8 ? c.fav.slice() : genOrder(s, c.type, ph, spendMul)) : genOrder(s, c.type, ph, spendMul);
+  let wanted = forced?.order ? forced.order.slice() : c.lima ? ['dr:esTeh'] : c.fav ? (rng(s) < 0.8 ? c.fav.slice() : genOrder(s, c.type, ph, spendMul)) : genOrder(s, c.type, ph, spendMul);
   // ketersediaan
   const avail = wanted.filter(k => availKey(s, k));
   if (!avail.length) { ds.lostHabis++; s.totals.lost++; s.pop = clamp(s.pop - 0.4, D.DEMAND.popMin, D.DEMAND.popMax); emit({ t: 'lost', why: 'habis', key: wanted[0] }); return null; }
@@ -836,7 +843,8 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
   c.pat = c.patMax = pat;
   // utang & nawar
   const utangP = c.ktt === 'butagih' ? 1 : (tua ? D.DEMAND.tanggalTua.utang : D.DEMAND.tanggalMuda.utang);
-  if (!c.mystery && !c.lima && rng(s) < utangP) c.ask = 'utang';
+  if (forced?.order) { /* pembeli contoh tutorial: tanpa utang/nawar */ }
+  else if (!c.mystery && !c.lima && rng(s) < utangP) c.ask = 'utang';
   else if (c.ktt === 'pakirit') c.ask = 'nawar';
   // tempat
   if (free.length) { c.seat = free[Math.floor(rng(s) * free.length)]; c.st = 'walk'; }
@@ -898,7 +906,7 @@ function updateCustomers(s, dt) {
       if (free.length) { c.seat = free[0]; c.st = 'walk'; c.t = 0; c.walkDur = 0.9; }
       else if (c.pat <= 0) { c.st = 'leave'; c.t = 0; c.mood = 'angry'; ds.angry++; s.totals.lost++; s.pop = clamp(s.pop - 1.5, D.DEMAND.popMin, D.DEMAND.popMax); emit({ t: 'leaveAngry', cid: c.id }); }
     } else if (c.st === 'order' || c.st === 'ask') {
-      c.pat -= dt;
+      if (!(c.guide && s.guide && s.guide.active)) c.pat -= dt;
       if (c.pat <= 0) {
         c.st = 'leave'; c.t = 0; c.mood = 'angry';
         if (c.ojek) { addRating(s, 1); ds.ojekFail++; emit({ t: 'review', stars: 1, text: pick(s, D.OJEK.reviews[1]) }); }
@@ -1110,4 +1118,10 @@ function tutorial(s, what) {
 }
 
 // pelanggan yang sedang bertanya (utang/nawar) untuk UI
+export function endGuide(s, skipped) {
+  if (!s.guide) return;
+  s.guide.active = false; s.tut.guided = true;
+  const c = s.customers.find(c => c.id === s.guide.cid); if (c) c.guide = false;
+  emit({ t: 'guideEnd', skipped: !!skipped });
+}
 export function askingCustomers(s) { return s.customers.filter(c => c.st === 'ask'); }

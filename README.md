@@ -1,4 +1,4 @@
-# Mampir Dulu! — Simulator Warkop (v1.1.0, versi uji)
+# Mampir Dulu! — Simulator Warkop (v1.2.0, versi uji)
 
 Game simulator warkop 2D untuk HP (web, bisa dipasang sebagai aplikasi/PWA). Kamu anak kos yang membuka warkop kecil di teras. Rebus mi, goreng bakwan, seduh kopi, layani pembeli, belanja di pasar subuh, dan kumpulkan **Rp1.000.000 dalam 14 hari** untuk menyewa kios di ujung gang.
 
@@ -24,6 +24,14 @@ Situs statis murni: tidak perlu build, tidak perlu server. Cukup GitHub Pages.
 | `js/ui.js`, `js/main.js` | Layar pasar, kelola, ringkasan, simpan otomatis |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Mode offline & ikon aplikasi |
 | `tools/` | Alat uji (simulasi 14 hari, halaman pratinjau gambar) |
+
+## Pengaturan cepat (js/data.js → CONFIG)
+- `gaId`: tempel ID Google Analytics 4 (bentuknya `G-XXXXXXX`). Kosong = pencatat mati.
+- `feedbackUrl`: tempel tautan Google Form masukan. Kosong = tombol "Kasih Masukan" disembunyikan.
+- `links`: akun YouTube, Instagram, TikTok untuk menu "Ikuti Kami" dan TV di warung.
+- `promoDays`: hari-hari ketika satu baris "Tonton Kos Tanggal Tua" muncul di layar akhir hari.
+
+Musik dan semua suara dibuat dengan kode (Web Audio), tanpa lagu dari luar, jadi tidak ada urusan lisensi.
 
 ## Menambah kode rahasia
 Buka `js/data.js`, cari `export const CODES`, lalu tambah baris, misalnya:

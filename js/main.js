@@ -6,6 +6,8 @@ import * as D from './data.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
+import { initAnalytics, track, trackExit } from './analytics.js';
+import { setLite } from './art.js';
 
 const KEY = 'mampirdulu.save.v1';
 
@@ -22,6 +24,8 @@ class App {
       onCat: () => { const r = G.feedCat(this.s); if (!r.ok && r.msg) this.ui.toast('Pak RT minta gorengan dari rak', '', 2); },
       onCrate: () => { G.toggleBorSel(this.s); this.audio.play('tap'); this.ui.toast(this.s.borongan?.sel ? 'Makanan jadi masuk ke kotak borongan dulu' : 'Makanan jadi untuk pembeli dulu', '', 1.8); },
       onGas: () => this.ui.gasDialog(),
+      onTV: () => { this.audio.play('page'); this.ui.showTV(); },
+      onGuideSkip: () => { G.endGuide(this.s, true); },
       onLocked: () => this.ui.toast('Temukan resep rahasia di ⚙ Kelola → Resep', '', 2.2),
       saldoPos: () => this.ui.saldoPos(),
       coinHit: () => { this.audio.play('coin', this.s?.combo?.n || 0); this.ui.bumpMoney(); },
@@ -30,8 +34,10 @@ class App {
     });
     this.ui = new UI(this);
     window.addEventListener('resize', () => this.layout());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
-    window.addEventListener('pagehide', () => this.save());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); this.exitPoint(); } });
+    window.addEventListener('pagehide', () => { this.save(); this.exitPoint(); });
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installEvt = e; });
+    initAnalytics();
     this.layout();
     this.boot();
     this.last = performance.now();
@@ -60,6 +66,7 @@ class App {
       // titipan harian bila kembali di hari kalender baru
       const today = new Date().toDateString();
       if (D.DAILY_GIFT.enabled && this.s.lastPlayDate && this.s.lastPlayDate !== today) this.pendingGift = true;
+      if (this.s.lastPlayDate && this.s.lastPlayDate !== today) track('returning_player', { day: this.s.day, phase: this.s.phase });
       this.ui.showTitle(true);
     } else {
       this.s = G.newGame();
@@ -74,6 +81,7 @@ class App {
     this.s.lastPlayDate = new Date().toDateString();
     this.r.bgKey = '';
     this.save();
+    track('game_start', {});
   }
   claimGift() {
     if (!this.pendingGift) return;
@@ -98,6 +106,7 @@ class App {
     const ev = this.s.event && D.EVENTS[this.s.event];
     this.ui.toast(`☀️ Warung buka! Hari ${this.s.day} · ${G.dateLabel(this.s.day)}${ev ? ' · ' + ev.name : ''}`, 'good', 2.6);
     if (this.s.day === 1) this.tutorialStart();
+    track('day_start', { day: this.s.day });
     this.save();
   }
   nextDay() {
@@ -114,8 +123,13 @@ class App {
     return r;
   }
 
+  exitPoint() {
+    const s = this.s; if (!s) return;
+    trackExit({ day: s.day, phase: s.phase, minute: Math.round(s.minute), clock: Math.round(s.clock || 0), saldo: Math.round(s.saldo) });
+  }
   applyAudioSettings() {
     const st = this.s.settings;
+    setLite(!!st.lite); this.r.lite = !!st.lite;
     this.audio.sound = st.sound !== false; this.audio.music = st.music !== false;
     this.audio.setVolumes({ music: st.musicVol ?? 0.6, sfx: st.sfxVol ?? 0.8, amb: st.ambVol ?? 0.6 });
   }
@@ -127,9 +141,39 @@ class App {
   }
 
   // ---------- Tutorial ringan hari 1 ----------
-  tutorialStart() { this.tut = { step: 0, shown: {} }; }
+  tutorialStart() { this.tut = { step: 0, shown: { order: 1, mi: 1, pas: 1, bowl: 1, bar: 1 } }; this.guideT0 = null; }
+  // ---------- Tutorial terpandu (pesanan pertama hari 1) ----------
+  guideTick() {
+    const s = this.s, r = this.r;
+    if (!s.guide || !s.guide.active || s.phase !== 'buka') { r.guide = null; return; }
+    const c = s.customers.find(c => c.id === s.guide.cid);
+    const k = s.kitchen;
+    let g = null;
+    if (!c || c.st === 'walk') g = { text: 'Pembeli pertama sedang datang. Tunggu sebentar ya…' };
+    else {
+      if (!this.guideT0) this.guideT0 = s.clock;
+      const mi = c.order[0], dr = c.order[1];
+      const pi = k.pots.findIndex(Boolean), bi = k.bowls.findIndex(b => b && b.style === 'rebus' && b.telur), gi = k.glasses.findIndex(x => x && x.base === 'esTeh');
+      if (s.clock - this.guideT0 < 4) g = { target: 'tk' + c.id, text: 'Ini tiket pesanannya: Mi Rebus + Telur dan Es Teh. Tiket selalu muncul di sini.' };
+      else if (!mi.done) {
+        if (bi >= 0) g = { target: 'bowl' + bi, text: 'Mi siap! Ketuk mangkuknya untuk menyajikan.' };
+        else if (pi < 0) g = { target: 'bMi', text: 'Ketuk Mi Gurih untuk mulai merebus mi.' };
+        else if (!k.pots[pi].telur) g = { target: 'bTelur', text: 'Pesanannya pakai telur. Ketuk Telur saat mi direbus.' };
+        else if (gi < 0 && !dr.done) g = { target: 'dTeh', text: 'Sambil menunggu, ketuk Es Teh supaya minumannya dituang.' };
+        else if (G.potState(k.pots[pi]) === 'mentah') g = { target: 'pot' + pi, text: 'Tunggu sampai lingkaran di atas panci jadi hijau…' };
+        else if (r.stylePot == null) g = { target: 'pot' + pi, text: 'Hijau = matang! Ketuk pancinya.' };
+        else g = { target: 'stylerebus', text: 'Pesanannya Mi Rebus. Ketuk Mi Rebus.' };
+      } else if (!dr.done) {
+        if (gi < 0) g = { target: 'dTeh', text: 'Sekarang ketuk Es Teh.' };
+        else if (k.glasses[gi].t < D.COOK.pour) g = { target: 'glass' + gi, text: 'Es teh sedang dituang…' };
+        else g = { target: 'glass' + gi, text: 'Ketuk gelas es teh untuk menyajikan.' };
+      }
+      if (mi.done && dr.done) { G.endGuide(s, false); r.guide = null; return; }
+    }
+    r.guide = g;
+  }
   tutorialTick() {
-    const s = this.s; if (!this.tut || s.day !== 1 || s.phase !== 'buka') return;
+    const s = this.s; if (!this.tut || s.day !== 1 || s.phase !== 'buka' || (s.guide && s.guide.active)) return;
     const T = this.tut; const k = s.kitchen;
     const tip = (id, text, dur = 3.6) => { if (T.shown[id]) return; T.shown[id] = true; this.ui.toast(text, '', dur); };
     const waiting = s.customers.filter(c => c.st === 'order');
@@ -164,7 +208,8 @@ class App {
         case 'gasHabis': if (!this.gasWarned) { this.gasWarned = true; this.ui.toast('🔥 Gas habis! Ketuk tabung gas untuk beli.', 'warn', 3.5); setTimeout(() => this.gasWarned = false, 8000); } break;
         case 'cat': this.ui.toast('🐈 Pak RT si kucing oranye mampir. Kasih gorengan?', '', 3); this.audio.play('meow'); break;
         case 'closing': this.ui.toast('🌙 Jam 10 malam. Layani yang tersisa, lalu tutup.', '', 3); break;
-        case 'dayEnd': this.save(); setTimeout(() => this.ui.showSummary(), 600); this.audio.play('bell'); break;
+        case 'dayEnd': { this.save(); setTimeout(() => this.ui.showSummary(), 600); this.audio.play('bell'); const L = s.lastSummary; track('day_complete', { day: L.day, saldo: Math.round(L.saldo), profit: L.profit, served: L.served, angry: L.angry }); break; }
+        case 'guideEnd': track(e.skipped ? 'tutorial_skip' : 'tutorial_complete', {}); if (!e.skipped) this.ui.toast('🎉 Mantap! Kamu sudah bisa. Sekarang warung dibuka penuh, pembeli mulai berdatangan.', 'good', 4); break;
         case 'arrive': this.audio.play('arrive'); break;
         case 'ojekOffer': this.vib(30); break;
         case 'mystery': this.audio.play(e.good ? 'fanfare' : 'fail'); break;
@@ -181,8 +226,9 @@ class App {
       const running = (s.phase === 'buka' || s.phase === 'tutup') && !this.ui.paused();
       if (running) {
         G.update(s, dt);
+        this.guideTick();
         this.tutorialTick();
-        this.saveT = (this.saveT || 0) + dt; if (this.saveT > 4) { this.saveT = 0; this.save(); }
+        this.saveT = (this.saveT || 0) + dt; if (this.saveT > 3) { this.saveT = 0; this.save(); }
       }
       this.drainFx();
       this.frame = (this.frame || 0) + 1;
@@ -191,10 +237,12 @@ class App {
       this.ui.hud(dt);
       const k = s.kitchen;
       const open = s.phase === 'buka' || s.phase === 'tutup';
+      const ph = s.phase === 'buka' ? G.currentPhase(s) : null;
+      const mood = (s.phase === 'tutup' || s.phase === 'ringkas' || (ph && ph.id === 'malam')) ? 'malam' : (ph && ph.rush) ? 'ramai' : 'pagi';
       this.audio.tick(dt, {
         wok: running ? k.wok.filter(Boolean).length : 0, pots: running ? k.pots.filter(Boolean).length : 0, open,
         rain: open ? (s.weather === 'hujan' ? 0.5 : s.weather === 'hujanDeras' ? 1 : 0) : 0,
-        minute: open ? s.minute : 400, busy: Math.min(1, s.customers.length / 5), scene: open, musicOn: true,
+        minute: open ? s.minute : 400, busy: Math.min(1, s.customers.length / 5), scene: open, musicOn: true, mood,
       });
     }
     requestAnimationFrame((t) => this.loop(t));

@@ -85,6 +85,7 @@ export class Renderer {
 
   // ---------------- Efek ----------------
   burst(x, y, n, opt = {}) {
+    if (this.lite) n = Math.min(n, 3);
     for (let i = 0; i < n; i++) {
       const a = (opt.angle ?? -Math.PI / 2) + (Math.random() - 0.5) * (opt.spread ?? Math.PI * 1.6);
       const sp = (opt.speed ?? 80) * (0.4 + Math.random() * 0.8);
@@ -428,6 +429,7 @@ export class Renderer {
     }
     // terpal/atap & renceng
     this.drawAwning(s, night);
+    this.drawTV(s);
     // hujan
     if (wet) this.drawRain(s, dt);
     if (s.weather === 'panas' && night < 0.3) { ctx.fillStyle = 'rgba(255,200,120,.08)'; ctx.fillRect(0, 0, W, SH); }
@@ -473,6 +475,7 @@ export class Renderer {
   drawStreetLife(s, dt, m) {
     const ctx = this.ctx, sy = this.streetY;
     const busy = (s.phase === 'buka') ? 1 : 0.4;
+    if (this.lite) { this.passers = []; this.bikes = []; return; }
     if (Math.random() < dt * 0.35 * busy && this.passers.length < 4) this.passers.push({ x: Math.random() < 0.5 ? -20 : W + 20, dir: 0, look: randLook(), t: 0, sp: 22 + Math.random() * 14 });
     if (Math.random() < dt * 0.13 * busy && this.bikes.length < 2) this.bikes.push({ x: Math.random() < 0.5 ? -60 : W + 60, t: 0, col: PAL.cloth[(Math.random() * 8) | 0], look: randLook(), ojol: Math.random() < 0.4 });
     for (const p of this.passers) {
@@ -621,10 +624,31 @@ export class Renderer {
     }
   }
 
+  // TV kecil di warung: sesekali menayangkan "Kos Tanggal Tua" (promosi halus, tidak saat jam sibuk)
+  drawTV(s) {
+    const ctx = this.ctx, x = 314, y = this.SH * 0.1 + 34, w = 62, h = 40;
+    const ph = G.currentPhase(s);
+    const showing = (s.phase === 'buka' && ph && !ph.rush) || s.phase === 'pasar';
+    ctx.save();
+    ctx.fillStyle = '#555'; ctx.fillRect(x + w / 2 - 2, y - 14, 4, 14);
+    ctx.fillStyle = '#222'; rr(ctx, x - 3, y - 3, w + 6, h + 6, 5); ctx.fill();
+    if (!showing) { ctx.fillStyle = '#1b2430'; ctx.fillRect(x, y, w, h); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(x + 4, y + 3, 14, h - 6); ctx.restore(); return; }
+    const scene = Math.floor(this.t / 4) % 3;
+    const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#ffcc80'); g.addColorStop(1, '#ff8a65'); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    if (scene === 0) { ctx.fillStyle = '#4e342e'; ctx.font = '900 7px system-ui'; ctx.textAlign = 'center'; ctx.fillText('KOS', x + w / 2, y + 14); ctx.fillText('TANGGAL TUA', x + w / 2, y + 24); ctx.font = '700 6px system-ui'; ctx.fillText('bersama Pak RT', x + w / 2, y + 34); }
+    else { drawCat(ctx, x + w / 2 + (scene === 2 ? Math.sin(this.t * 2) * 8 : 0), y + h + 4, 0.55, this.t, scene === 2); if (scene === 1) { ctx.fillStyle = '#fff'; rr(ctx, x + 3, y + 3, 26, 11, 4); ctx.fill(); ctx.fillStyle = '#4e342e'; ctx.font = '800 6px system-ui'; ctx.textAlign = 'left'; ctx.fillText('Meong.', x + 6, y + 11); } }
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x, y, w, 2);
+    ctx.fillStyle = '#e53935'; ellipse(ctx, x + w - 4, y + h + 1, 1.4, 1.4, '#e53935');
+    ctx.restore();
+    this.reg('tv', x - 4, y - 4, w + 8, h + 8, () => this.hooks.onTV());
+  }
   drawRain(s, dt) {
     const ctx = this.ctx, SH = this.SH;
     const heavy = s.weather === 'hujanDeras';
-    const n = heavy ? 110 : 55;
+    const n = (heavy ? 110 : 55) / (this.lite ? 3 : 1);
+    if (this.rain.length > n) this.rain.length = Math.floor(n);
     while (this.rain.length < n) this.rain.push({ x: Math.random() * W, y: Math.random() * SH, v: 380 + Math.random() * 200 });
     ctx.strokeStyle = 'rgba(225,238,255,.75)'; ctx.lineWidth = 1.6; ctx.beginPath();
     for (const r of this.rain) { r.y += r.v * dt; r.x -= r.v * 0.15 * dt; if (r.y > this.streetY + 14 || r.x < 0) { r.y = SH * 0.1; r.x = Math.random() * W + 20; } ctx.moveTo(r.x, r.y); ctx.lineTo(r.x + 4, r.y - 16); }
@@ -1039,6 +1063,31 @@ export class Renderer {
   }
   cookRingSimple(cx, cy, f) { const ctx = this.ctx; ellipse(ctx, cx, cy, 9, 9, 'rgba(255,255,255,.92)'); ctx.strokeStyle = '#8d6e63'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(cx, cy, 6.5, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke(); }
 
+  // ---------------- Tutorial terpandu: tangan penunjuk + teks ----------------
+  drawGuide() {
+    const ctx = this.ctx, g = this.guide;
+    const r = g.target ? this.regions.find(q => q.id === g.target) : null;
+    let tx = this.CW / 2, ty = this.H / 2;
+    if (r) {
+      tx = r.x + r.w / 2; ty = r.y + r.h / 2;
+      const pulse = (this.t * 1.6) % 1;
+      ctx.save(); ctx.strokeStyle = `rgba(255,235,59,${1 - pulse})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(tx, ty, r.w / 2 + 6 + pulse * 14, r.h / 2 + 6 + pulse * 14, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 3; rr(ctx, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 10); ctx.stroke(); ctx.restore();
+      const bob = Math.sin(this.t * 6) * 6;
+      ctx.save(); ctx.translate(tx + 10, ty + 14 + bob); ctx.rotate(-0.35); ctx.font = '34px system-ui'; ctx.textAlign = 'center'; ctx.fillText('👆', 0, 26); ctx.restore();
+    }
+    // kotak teks: di atas atau di bawah target
+    const bw = Math.min(360, this.CW - 20), lines = wrapText(ctx, g.text, bw - 24, '800 13px system-ui');
+    const bh = lines.length * 17 + 34;
+    const below = ty < this.H * 0.45;
+    let bx = Math.max(10, Math.min(this.CW - bw - 10, tx - bw / 2)), by = below ? Math.min(this.H - bh - 10, ty + (r ? r.h / 2 + 46 : 0)) : Math.max(72, ty - (r ? r.h / 2 + 30 : 0) - bh);
+    ctx.save(); ctx.fillStyle = 'rgba(33,20,12,.94)'; rr(ctx, bx, by, bw, bh, 12); ctx.fill(); ctx.strokeStyle = '#ffcf3f'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '800 13px system-ui'; ctx.textAlign = 'left'; lines.forEach((l, i) => ctx.fillText(l, bx + 12, by + 20 + i * 17));
+    ctx.fillStyle = '#ffcf3f'; ctx.font = '800 10.5px system-ui'; ctx.textAlign = 'right'; ctx.fillText('Lewati tutorial ›', bx + bw - 10, by + bh - 9);
+    ctx.restore();
+    this.regions.push({ id: 'guideSkip', x: bx + bw - 110, y: by + bh - 24, w: 110, h: 24, tap: () => this.hooks.onGuideSkip() });
+  }
+
   // ---------------- Lapisan efek ----------------
   drawFx(s, dt) {
     const ctx = this.ctx;
@@ -1084,6 +1133,7 @@ export class Renderer {
       ctx.restore();
     }
     this.floats = this.floats.filter(f => f.life < f.max);
+    if (this.guide) this.drawGuide();
     // tooltip pesanan
     if (this.tip) {
       this.tip.t -= dt; if (this.tip.t <= 0) this.tip = null;
@@ -1153,6 +1203,7 @@ function paintBackdrop(ctx, SH, streetY, won) {
 function dishShort(k) { return G.dishName(k).replace('Tempe Goreng', 'Tempe').replace('Pisang Goreng', 'Pisang').replace(' + Telur Rebus', ' +Telur').replace(' + Telur Ceplok', ' +Ceplok').replace(' + Pedas x2', ' +Pedas2').replace(' + Pedas', ' +Pedas').replace(' + Kornet', ' +Kornet'); }
 function fitText(ctx, t, maxW) { if (ctx.measureText(t).width <= maxW) return t; while (t.length > 3 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; }
 function woodGrain(ctx, x, y, w, h, col) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1; for (let i = 0; i < h; i += 5) { ctx.beginPath(); ctx.moveTo(x, y + i); for (let xx = 0; xx <= w; xx += 40) ctx.quadraticCurveTo(x + xx + 20, y + i + Math.sin(i * 0.7 + xx) * 2, x + xx + 40, y + i); ctx.stroke(); } ctx.restore(); }
+function wrapText(ctx, text, maxW, font) { ctx.save(); ctx.font = font; const words = text.split(' '), out = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; } if (cur) out.push(cur); ctx.restore(); return out; }
 function bowlKeyOf(b) { return G.miKey(b.style, b.telur, b.cabai, b.kornet); }
 function lerp(a, b, t) { return a + (b - a) * t; }
 function lerpHex(a, b, t) {

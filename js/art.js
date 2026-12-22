@@ -391,7 +391,10 @@ export function drawBowl(ctx, b, t = 0, steam = true) {
   if (steam) drawSteam(ctx, 0, -14, t, 0.85, 3);
 }
 
+export let LITE = false;
+export function setLite(v) { LITE = v; }
 export function drawSteam(ctx, x, y, t, a = 1, n = 3) {
+  if (LITE) return;
   ctx.save(); ctx.strokeStyle = `rgba(255,255,255,${0.7 * a})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
   for (let i = 0; i < n; i++) {
     const ph = (t * 0.8 + i * 0.37) % 1;

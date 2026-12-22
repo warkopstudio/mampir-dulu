@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.2.0 — 22 Desember 2026
+- **Suara hujan halus:** loop derau mulus 4 detik dengan sambungan disilang, limiter di ujung rantai, suara cuaca masuk dan keluar perlahan. Tidak ada lagi bunyi kresek.
+- **Musik baru (dibuat dengan kode):** tiga suasana yang berganti otomatis: pagi santai (ukulele + suling), jam ramai (lebih cepat, kendang + tepuk), malam lo-fi (piano elektrik).
+- **Tombol Jeda** di HUD: Lanjutkan, Pengaturan, Kasih Masukan, Simpan & Keluar ke Menu. Simpan otomatis tiap 3 detik dan saat aplikasi ditutup/dipindah.
+- **Layar akhir hari:** Lanjut ke Hari Berikutnya, Bagikan Hasil, Kembali ke Menu Utama, Kasih Masukan.
+- **Tutorial terpandu hari 1:** tangan penunjuk dan teks langkah demi langkah dengan satu pembeli contoh (Mi Rebus + Telur dan Es Teh). Bisa dilewati, tidak muncul lagi setelah selesai.
+- **Mode ringan** di Pengaturan: mengurangi uap, partikel, hujan, dan orang lewat untuk HP lama.
+- **Pasang di layar HP:** tawaran pasang setelah hari pertama (Android/Chrome langsung; iPhone diberi petunjuk Bagikan → Tambahkan ke Layar Utama). Hanya sekali.
+- **Promosi halus Kos Tanggal Tua:** menu "Ikuti Kami" di layar judul (YouTube, Instagram, TikTok), TV kecil di warung yang sesekali menayangkan Pak RT saat jam sepi (ketuk untuk menonton di YouTube), satu baris ajakan di layar akhir hari tertentu. Tidak pernah muncul saat jam ramai.
+- **Pencatat uji GA4 (opsional):** aktif hanya jika `CONFIG.gaId` diisi. Mencatat mulai main, mulai/selesai hari, titik berhenti, pemain kembali, tutorial selesai/dilewati, kode dipakai, ketukan promosi dan masukan, menang/kalah.
+
 ## v1.1.0 — 22 Desember 2026
 - **Pesanan jelas:** rel tiket pesanan di atas dapur. Tiap pembeli dapat nomor (#1, #2…), tiketnya berisi nama menu lengkap (mis. "Mi Rebus + Telur Rebus + Pedas") dan centang langkah (Mi, Telur, Rebus, Cabai) yang berjalan saat dikerjakan; status SIAP saat makanan sudah jadi.
 - **Menu beda jelas:** mi goreng di piring (kering kecokelatan, telur ceplok), mi rebus di mangkuk kuah bening (telur rebus dibelah), mi nyemek kuah kental kemerahan.

@@ -6,7 +6,25 @@
 //  (lihat README bagian "Sumber harga").
 // ============================================================
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
+
+// ============================================================
+//  PENGATURAN UNTUK PEMILIK GAME — isi di sini
+// ============================================================
+export const CONFIG = {
+  // ID pengukuran Google Analytics 4 (berawalan G-). Kosong = pencatatan mati.
+  gaId: '',
+  // Tautan Google Form untuk tombol "Kasih Masukan". Kosong = tombol disembunyikan.
+  feedbackUrl: '',
+  // Akun promosi (menu Ikuti Kami, TV di warung, baris akhir hari)
+  links: {
+    youtube: 'https://www.youtube.com/@kostanggaltua',
+    instagram: 'https://www.instagram.com/littlefindsbylia/',
+    tiktok: 'https://www.tiktok.com/@littlefindsbyliaa',
+  },
+  // hari-hari yang menampilkan satu baris ajakan menonton Kos Tanggal Tua di layar akhir hari
+  promoDays: [2, 5, 8, 11],
+};
 
 export const GOAL = {
   target: 1000000,          // Rp untuk sewa kios di ujung gang

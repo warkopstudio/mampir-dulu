@@ -3,6 +3,7 @@
 // ============================================================
 import * as G from './game.js';
 import * as D from './data.js';
+import { track } from './analytics.js';
 import { iconURL, resolveLook, drawDish, drawIngredient, drawBowl, drawGlass, drawGorengan, drawCat, rr } from './art.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -15,6 +16,7 @@ export class UI {
     this.app = app; this.titleId = 0; this.overlay = $('#overlay'); this.shownSaldo = null; this.modal = null; this.ojekEls = {};
     $('#bMisi').onclick = () => { app.audio.play('page'); this.showMisi(); };
     $('#bKelola').onclick = () => { app.audio.play('page'); this.showKelola('harga'); };
+    $('#bJeda').onclick = () => { app.audio.play('page'); this.showPause(); };
   }
   get s() { return this.app.s; }
   paused() { return !!this.modal && !this.modalClear; }
@@ -102,6 +104,7 @@ export class UI {
         <div class="title-btns">
           ${hasSave ? `<button class="big-btn green pulse" data-a="cont">▶ Lanjutkan · Hari ${s.day}</button><button class="big-btn ghost" data-a="new">Mulai Baru</button>` : `<button class="big-btn green pulse" data-a="new">▶ Mulai</button>`}
           <div class="row" style="gap:8px"><button class="big-btn ghost" data-a="how" style="flex:1">📖 Cara Main</button><button class="big-btn ghost" data-a="set" style="flex:1">⚙ Pengaturan</button></div>
+          <button class="big-btn ghost follow" data-a="follow">📺 Ikuti Kami · Kos Tanggal Tua</button>
         </div>
         <div class="ver">v${D.VERSION} · versi uji · semua gambar & suara dibuat dengan kode</div>
       </div></div>`, { cls: 'title-sheet', clear: false });
@@ -114,6 +117,62 @@ export class UI {
     const c = el.querySelector('[data-a="cont"]'); if (c) c.onclick = () => { this.app.audio.init(); this.app.resume(); };
     el.querySelector('[data-a="how"]').onclick = () => { this.app.audio.init(); this.showHowTo(() => this.showTitle(hasSave)); };
     el.querySelector('[data-a="set"]').onclick = () => { this.app.audio.init(); this.showSettings(() => this.showTitle(hasSave)); };
+    el.querySelector('[data-a="follow"]').onclick = () => { this.app.audio.init(); this.showFollow(() => this.showTitle(hasSave)); };
+  }
+  // ---------------- Ikuti kami / TV / masukan ----------------
+  linkBtn(key, label, cls) {
+    const u = (D.CONFIG.links || {})[key]; if (!u) return '';
+    return `<a class="big-btn ${cls}" data-promo="${key}" href="${u}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:8px">${label}</a>`;
+  }
+  bindPromo(root, where) { root.querySelectorAll('[data-promo]').forEach(a => a.addEventListener('click', () => { track('promo_tap', { target: a.dataset.promo, where }); this.app.save(); })); }
+  showFollow(back) {
+    const el = this.open(`<button class="close">✕</button><h2>📺 Ikuti Kami</h2>
+      <p>Pak RT si kucing oranye dan warga kos punya cerita sendiri: <b>Kos Tanggal Tua</b>. Cerita pendek tentang hidup hemat, utang ke warung, dan tanggal tua yang tak kunjung gajian.</p>
+      ${this.linkBtn('youtube', '▶ Tonton di YouTube', 'red')}
+      ${this.linkBtn('instagram', '📷 Instagram', 'ghost')}
+      ${this.linkBtn('tiktok', '🎵 TikTok', 'ghost')}
+      <p class="muted" style="margin-top:10px">Kode rahasia game kadang diselipkan di video. Ketik di Kelola → Resep.</p>`, { cls: 'sheet card', onClose: back });
+    this.bindPromo(el, 'follow');
+  }
+  showTV() {
+    const back = this.modal ? null : undefined;
+    const el = this.open(`<button class="close">✕</button><div style="text-align:center"><div style="font-size:48px">📺🐈</div>
+      <h2>Lagi tayang: Kos Tanggal Tua</h2><p>Pak RT lagi cerita soal warga kos yang utang di warung. Mau nonton episode lengkapnya?</p></div>
+      ${this.linkBtn('youtube', '▶ Tonton di YouTube', 'red')}
+      <button class="big-btn ghost" data-a="later" style="margin-top:8px;width:100%">Nanti saja, lanjut jualan</button>`, { cls: 'sheet card' });
+    this.bindPromo(el, 'tv');
+    el.querySelector('[data-a="later"]').onclick = () => this.close();
+    track('promo_view', { where: 'tv' });
+  }
+  feedbackBtn() { return D.CONFIG.feedbackUrl ? `<a class="big-btn ghost" data-fb href="${D.CONFIG.feedbackUrl}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:8px">💬 Kasih Masukan</a>` : ''; }
+  bindFeedback(root, where) { const a = root.querySelector('[data-fb]'); if (a) a.addEventListener('click', () => { track('feedback_tap', { where }); this.app.save(); }); }
+  // ---------------- Jeda ----------------
+  showPause() {
+    const s = this.s;
+    const el = this.open(`<h2>⏸ Jeda</h2><p class="muted">Hari ${s.day} · jam ${G.clockLabel(s.minute)} · progres tersimpan otomatis.</p>
+      <button class="big-btn green" data-a="cont" style="width:100%">▶ Lanjutkan</button>
+      <button class="big-btn ghost" data-a="set" style="width:100%;margin-top:8px">⚙ Pengaturan</button>
+      ${this.feedbackBtn()}
+      <button class="big-btn ghost" data-a="quit" style="width:100%;margin-top:8px">💾 Simpan & Keluar ke Menu</button>`, { cls: 'sheet card' });
+    el.querySelector('[data-a="cont"]').onclick = () => { this.close(); };
+    el.querySelector('[data-a="set"]').onclick = () => this.showSettings(() => this.showPause());
+    el.querySelector('[data-a="quit"]').onclick = () => { this.app.save(); this.app.exitPoint(); this.showTitle(true); };
+    this.bindFeedback(el, 'pause');
+  }
+  // ---------------- Pasang di layar HP ----------------
+  maybeInstallPrompt(after) {
+    const st = this.s.settings;
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (st.installAsked || standalone || (!this.app.installEvt && !ios)) return after();
+    st.installAsked = true; this.app.save();
+    const el = this.open(`<div style="text-align:center"><div style="font-size:48px">📲</div><h2>Pasang di layar HP?</h2>
+      <p>Biar besok tinggal ketuk ikonnya, tanpa buka browser. Bisa dimainkan meski sinyal lemah.</p>
+      ${ios && !this.app.installEvt ? `<div class="box" style="text-align:left">Di iPhone: ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas) di Safari, lalu pilih <b>Tambahkan ke Layar Utama</b>.</div>` : `<button class="big-btn green" data-a="inst" style="width:100%">Pasang Sekarang</button>`}
+      <button class="big-btn ghost" data-a="skip" style="width:100%;margin-top:8px">${ios && !this.app.installEvt ? 'Oke, lanjut' : 'Nanti saja'}</button></div>`, { cls: 'sheet card' });
+    const i = el.querySelector('[data-a="inst"]');
+    if (i) i.onclick = async () => { try { const e = this.app.installEvt; this.app.installEvt = null; e.prompt(); const r = await e.userChoice; track('install_prompt', { outcome: r && r.outcome }); } catch (err) { } after(); };
+    el.querySelector('[data-a="skip"]').onclick = () => { track('install_prompt', { outcome: 'later' }); after(); };
   }
   titleAnim(cv) {
     const ctx = cv.getContext('2d'); const id = ++this.titleId;
@@ -148,7 +207,8 @@ export class UI {
     return `<div class="slider"><span>🎵 Musik</span><input type="range" min="0" max="100" data-v="musicVol" value="${st.music === false ? 0 : v('musicVol', 0.6)}"></div>
       <div class="slider"><span>🔊 Efek suara</span><input type="range" min="0" max="100" data-v="sfxVol" value="${v('sfxVol', 0.8)}"></div>
       <div class="slider"><span>🌧️ Suasana</span><input type="range" min="0" max="100" data-v="ambVol" value="${v('ambVol', 0.6)}"></div>
-      <div class="switch"><span>📳 Getar</span><input type="checkbox" id="sVib" ${st.vib !== false ? 'checked' : ''}></div>`;
+      <div class="switch"><span>📳 Getar</span><input type="checkbox" id="sVib" ${st.vib !== false ? 'checked' : ''}></div>
+      <div class="switch"><span>🪶 Mode ringan <small style="display:block;font-weight:600;opacity:.7">Kurangi uap, partikel & animasi latar untuk HP lama</small></span><input type="checkbox" id="sLite" ${st.lite ? 'checked' : ''}></div>`;
   }
   bindSettings(root) {
     const st = this.s.settings;
@@ -158,6 +218,7 @@ export class UI {
       if (inp.dataset.v !== 'musicVol') this.app.audio.play(inp.dataset.v === 'sfxVol' ? 'coin' : 'tap');
     });
     const vb = root.querySelector('#sVib'); if (vb) vb.onchange = (e) => { st.vib = e.target.checked; this.app.save(); };
+    const lt = root.querySelector('#sLite'); if (lt) lt.onchange = (e) => { st.lite = e.target.checked; this.app.applyAudioSettings(); this.app.save(); track('lite_mode', { on: st.lite }); };
   }
   showSettings(back) {
     const el = this.open(`<button class="close">✕</button><h2>⚙ Pengaturan</h2>${this.settingsHTML()}`, { cls: 'sheet card', onClose: back });
@@ -358,7 +419,7 @@ export class UI {
       $('#lOut', body).innerHTML = r.found ? `🎉 <span style="color:#2e7d32">${r.msg}</span>` : `😅 ${r.msg}`;
       if (r.found) { setTimeout(() => this.resepTab(body), 1400); this.app.save(); } else { extras = []; draw(); this.app.audio.play(r.ok ? 'page' : 'nope'); }
     };
-    $('#cGo', body).onclick = () => { const r = G.redeemCode(s, $('#cIn', body).value); $('#cOut', body).innerHTML = r.ok ? `🎉 <span style="color:#2e7d32">${r.msg}</span>` : `⚠️ ${r.msg}`; if (r.ok) { this.app.save(); setTimeout(() => this.resepTab(body), 1400); } else this.app.audio.play('nope'); };
+    $('#cGo', body).onclick = () => { const r = G.redeemCode(s, $('#cIn', body).value); $('#cOut', body).innerHTML = r.ok ? `🎉 <span style="color:#2e7d32">${r.msg}</span>` : `⚠️ ${r.msg}`; if (r.ok) { track('code_redeemed', { code: String($('#cIn', body).value).trim().toUpperCase() }); this.app.save(); setTimeout(() => this.resepTab(body), 1400); } else this.app.audio.play('nope'); };
   }
 
   // ---------------- Dialog di tengah hari ----------------
@@ -427,11 +488,15 @@ export class UI {
       <div class="footer">
         ${s.canWin ? `<button class="big-btn green pulse" data-a="win">🔑 Sewa Kios Sekarang!</button><div style="height:8px"></div><button class="big-btn ghost" data-a="share">Bagikan kartu hari ini</button>`
           : s.lose ? `<button class="big-btn" data-a="next">Lihat Akhir Cerita</button>`
-          : `<button class="big-btn green pulse" data-a="next">Lanjut ke Hari ${L.day + 1} →</button><div style="height:8px"></div><button class="big-btn ghost" data-a="share">📸 Bagikan kartu hari ini</button>`}
+          : `<button class="big-btn green pulse" data-a="next">Lanjut ke Hari Berikutnya →</button><div style="height:8px"></div><div class="row" style="gap:8px"><button class="big-btn ghost" data-a="share" style="flex:1">📸 Bagikan Hasil</button><button class="big-btn ghost" data-a="menu" style="flex:1">🏠 Menu Utama</button></div>`}
+        ${this.feedbackBtn()}
+        ${!final && (D.CONFIG.promoDays || []).includes(L.day) && D.CONFIG.links.youtube ? `<a class="promo-line" data-promo="youtube" href="${D.CONFIG.links.youtube}" target="_blank" rel="noopener">Suka ceritanya? Tonton <b>Kos Tanggal Tua</b> ▶</a>` : ''}
       </div>`);
+    this.bindPromo(el, 'summary'); this.bindFeedback(el, 'summary');
+    const mn = el.querySelector('[data-a="menu"]'); if (mn) mn.onclick = () => { this.app.save(); this.showTitle(true); };
     setTimeout(() => { const kp = $('#kp', el); if (kp) kp.style.width = Math.min(100, L.saldo / D.GOAL.target * 100) + '%'; }, 120);
-    const nx = el.querySelector('[data-a="next"]'); if (nx) nx.onclick = () => { this.app.nextDay(); };
-    const w = el.querySelector('[data-a="win"]'); if (w) w.onclick = () => { G.rentKiosk(s); this.app.save(); this.showEnd(); };
+    const nx = el.querySelector('[data-a="next"]'); if (nx) nx.onclick = () => { if (L.day === 1 && !final) this.maybeInstallPrompt(() => this.app.nextDay()); else this.app.nextDay(); };
+    const w = el.querySelector('[data-a="win"]'); if (w) w.onclick = () => { track('game_win', { day: s.day, saldo: Math.round(s.saldo) }); G.rentKiosk(s); this.app.save(); this.showEnd(); };
     const sh = el.querySelector('[data-a="share"]'); if (sh) sh.onclick = () => this.showShare(() => this.showSummary());
   }
 
@@ -447,7 +512,10 @@ export class UI {
       <div class="box"><div class="stat"><span>Gelar</span><b>${G.title(s)}</b></div><div class="stat"><span>Total pembeli</span><span>${s.totals.served}</span></div>
       <div class="stat"><span>Resep rahasia</span><span>${found}/6</span></div><div class="stat"><span>Combo terbaik</span><span>x${s.totals.bestCombo}</span></div><div class="stat"><span>Saldo akhir</span><b>${rp(s.saldo)}</b></div></div>
       <div class="soon"><span class="lock">🔒</span><div><b>Bisnis berikutnya: Segera</b><div style="color:#cfd8dc;font-size:12px">Laundry kiloan? Konter pulsa? Warteg? Tunggu kabarnya di media sosial byLia.</div></div></div>
-      <div class="footer"><button class="big-btn green" data-a="share">📸 Bagikan Kartu</button><div style="height:8px"></div><button class="big-btn ghost" data-a="again">Main Lagi dari Awal</button></div>`);
+      ${this.linkBtn('youtube', '▶ Tonton Kos Tanggal Tua sambil menunggu', 'red')}
+      <div class="footer"><button class="big-btn green" data-a="share">📸 Bagikan Kartu</button><div style="height:8px"></div><button class="big-btn ghost" data-a="again">Main Lagi dari Awal</button>${this.feedbackBtn()}</div>`);
+    this.bindPromo(el, 'end'); this.bindFeedback(el, 'end');
+    if (!win && !s.loseTracked) { s.loseTracked = true; track('game_lose', { day: s.day, saldo: Math.round(s.saldo) }); }
     el.querySelector('[data-a="share"]').onclick = () => this.showShare(() => this.showEnd());
     el.querySelector('[data-a="again"]').onclick = () => { this.app.newGame(); this.showIntro(); };
   }

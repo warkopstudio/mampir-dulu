@@ -11,7 +11,7 @@ function run(seed, skill) {
   const days = [];
   let guard = 0;
   while (s.phase !== 'tamat' && guard++ < 100) {
-    if (s.phase === 'pasar') { morning(s, sk); G.openShop(s); }
+    if (s.phase === 'pasar') { morning(s, sk); G.openShop(s); if (s.guide) G.endGuide(s, true); }
     let acc = 0;
     while (s.phase === 'buka' || s.phase === 'tutup') {
       const dt = 0.05; G.update(s, dt); acc += dt;
