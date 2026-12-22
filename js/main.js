@@ -9,7 +9,12 @@ import { Audio } from './audio.js';
 import { initAnalytics, track, trackExit } from './analytics.js';
 import { setLite } from './art.js';
 
-const KEY = 'mampirdulu.save.v1';
+const KEY = 'mampirdulu.save.v1';          // permainan utama
+const KEY_BEBAS = 'mampirdulu.bebas.v1';   // Mode Bebas (terpisah dari permainan utama)
+const KEY_SEED = 'mampirdulu.bebasSeed.v1'; // keadaan saat babak terakhir tamat (awal Mode Bebas)
+const KEY_SNAP = 'mampirdulu.snaps.v1';    // keadaan pagi tiap hari (untuk ulang hari)
+const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch (e) { return false; } };
 
 class App {
   constructor() {
@@ -58,10 +63,11 @@ class App {
   }
 
   boot() {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
-    if (saved && saved.v === 1 && saved.phase !== 'tamat') {
+    this.slot = 'main';
+    const saved = lsGet(KEY);
+    if (saved && saved.v === 1 && !(saved.phase === 'tamat' && saved.ended === 'kalah' && (saved.babak || 1) === 1)) {
       this.s = saved;
+      G.syncBabak(this.s);
       this.applyAudioSettings();
       // titipan harian bila kembali di hari kalender baru
       const today = new Date().toDateString();
@@ -75,13 +81,84 @@ class App {
   }
   newGame() {
     const keep = this.s?.settings;
+    this.slot = 'main';
     this.s = G.newGame();
     if (keep) this.s.settings = keep;
     this.applyAudioSettings();
     this.s.lastPlayDate = new Date().toDateString();
     this.r.bgKey = '';
-    this.save();
+    try { localStorage.removeItem(KEY_SNAP); } catch (e) { }
+    this.save(); this.snap();
     track('game_start', {});
+  }
+  // ---------- babak, ulang hari, mode bebas ----------
+  snap() { // simpan keadaan pagi hari ini untuk fitur ulang hari (hanya permainan utama)
+    const s = this.s; if (!s || this.slot !== 'main' || s.phase !== 'pasar' || s.mode === 'bebas') return;
+    const all = lsGet(KEY_SNAP) || {}; const st = JSON.parse(JSON.stringify(s)); st.records = null;
+    all[`${s.babak || 1}-${s.day}`] = st;
+    if (!lsSet(KEY_SNAP, all)) { const keys = Object.keys(all); for (const k of keys.slice(0, Math.ceil(keys.length / 2))) delete all[k]; lsSet(KEY_SNAP, all); }
+  }
+  hasSnap(babak, day) { const all = lsGet(KEY_SNAP) || {}; return !!all[`${babak}-${day}`]; }
+  startReplay(babak, day) {
+    const all = lsGet(KEY_SNAP) || {}; const st = all[`${babak}-${day}`]; if (!st) return false;
+    if (this.slot === 'main') this.save();
+    this.mainBack = this.slot;
+    st.replay = { babak, day }; st.records = JSON.parse(JSON.stringify(this.s.records || { days: {}, bestProfit: 0, bestServed: 0 }));
+    st.settings = this.s.settings; st.tut.guided = true; st.mode = 'utama';
+    this.slot = 'replay'; this.s = st; G.syncBabak(st); this.r.bgKey = '';
+    track('day_replay', { babak, day });
+    this.ui.showPasar();
+    return true;
+  }
+  endReplay() {
+    const rs = this.s, L = rs.lastSummary;
+    const back = this.mainBack === 'bebas' ? KEY_BEBAS : KEY;
+    const main = lsGet(back) || lsGet(KEY);
+    this.slot = this.mainBack === 'bebas' ? 'bebas' : 'main';
+    this.s = main; G.syncBabak(main); this.r.bgKey = '';
+    if (L && main) {
+      main.records ||= { days: {}, bestProfit: 0, bestServed: 0 };
+      const k = `${rs.replay.babak}-${rs.replay.day}`, old = main.records.days[k] || { stars: 0, profit: -1e9 };
+      main.records.days[k] = { stars: Math.max(old.stars, L.stars), profit: Math.max(old.profit, L.profit) };
+      main.records.bestProfit = Math.max(main.records.bestProfit || 0, L.profit);
+      main.records.bestServed = Math.max(main.records.bestServed || 0, L.served);
+    }
+    this.save();
+    this.ui.showTitle(true);
+  }
+  finishBabak() {
+    const s = this.s; const r = G.finishBabak(s); if (!r.ok) return r;
+    track('babak_complete', { babak: s.babak || 1, day: s.day, saldo: Math.round(s.saldo) });
+    lsSet(KEY_SEED, JSON.stringify(s));
+    this.save();
+    return r;
+  }
+  startBabak(n) {
+    G.startBabak(this.s, n); this.r.bgKey = '';
+    this.save(); this.snap();
+    track('babak_start', { babak: n });
+  }
+  retryBabak(n) {
+    const all = lsGet(KEY_SNAP) || {}; const st = all[`${n}-1`]; if (!st) return false;
+    st.records = this.s.records; st.settings = this.s.settings; st.babakDone = this.s.babakDone; st.unlocked = this.s.unlocked;
+    this.slot = 'main'; this.s = st; G.syncBabak(st); this.r.bgKey = '';
+    this.save(); track('babak_retry', { babak: n });
+    this.ui.showPasar();
+    return true;
+  }
+  ensureSeed() { if (!lsGet(KEY_SEED) && this.s && this.s.ended === 'menang') { (this.s.unlocked ||= {}).bebas = true; lsSet(KEY_SEED, JSON.stringify(this.s)); } }
+  bebasInfo() { return { unlocked: !!lsGet(KEY_SEED), save: lsGet(KEY_BEBAS) }; }
+  startBebas(fresh) {
+    if (this.slot === 'main') this.save();
+    let st = fresh ? null : lsGet(KEY_BEBAS);
+    if (!st) { st = lsGet(KEY_SEED); if (!st) return false; st.settings = this.s?.settings || st.settings; G.startBebas(st); }
+    this.slot = 'bebas'; this.s = st; G.syncBabak(st); this.r.bgKey = '';
+    this.save(); track('bebas_start', { babak: st.babak || 1, day: st.day });
+    this.resume();
+    return true;
+  }
+  backToMain() {
+    if (this.slot !== 'main') { this.save(); const m = lsGet(KEY); if (m) { this.s = m; G.syncBabak(m); } this.slot = 'main'; this.r.bgKey = ''; }
   }
   claimGift() {
     if (!this.pendingGift) return;
@@ -111,7 +188,7 @@ class App {
   }
   nextDay() {
     G.nextDay(this.s);
-    this.save();
+    this.save(); this.snap();
     if (this.s.phase === 'tamat') this.ui.showEnd();
     else this.ui.showPasar();
   }
@@ -136,8 +213,8 @@ class App {
   vib(ms) { if (this.s?.settings?.vib === false) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } }
 
   save() {
-    if (!this.s) return;
-    try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch (e) { }
+    if (!this.s || this.slot === 'replay') return;
+    try { localStorage.setItem(this.slot === 'bebas' ? KEY_BEBAS : KEY, JSON.stringify(this.s)); } catch (e) { }
   }
 
   // ---------- Tutorial ringan hari 1 ----------
@@ -175,8 +252,16 @@ class App {
   tutorialTick() {
     const s = this.s; if (!this.tut || s.day !== 1 || s.phase !== 'buka' || (s.guide && s.guide.active)) return;
     const T = this.tut; const k = s.kitchen;
-    const tip = (id, text, dur = 3.6) => { if (T.shown[id]) return; T.shown[id] = true; this.ui.toast(text, '', dur); };
+    const tip = (id, text, dur = 3.6) => { if (T.shown[id]) return; const now = performance.now(); if (this.tipAt && now - this.tipAt < 4200) return; this.tipAt = now; T.shown[id] = true; this.ui.toast(text, '', dur); };
     const waiting = s.customers.filter(c => c.st === 'order');
+    if ((s.babak || 1) >= 2) { // tips dapur kios
+      const nd = waiting.flatMap(c => c.order.filter(o => !o.done).map(o => o.k));
+      if (nd.some(x => x.startsWith('nt:'))) tip('kNt', '🍳 <b>Nasi Telur</b>: ketuk tombolnya, angkat telur dadar saat lingkaran hijau. Pesan pedas? Tambah <b>Sambal</b>.', 4.2);
+      if (nd.some(x => x.startsWith('rb:'))) tip('kRb', '🍞 <b>Roti Bakar</b>: ketuk Roti, <b>balik</b> saat muncul "Balik!", lalu beri topping <b>Cokelat</b> atau <b>Keju</b>.', 4.4);
+      if (k.grill.some(r => r && G.rotiState(r) === 'balik')) tip('kFlip', '🔄 Sisi bawah sudah kecokelatan. Ketuk rotinya untuk membalik sebelum gosong!', 3.6);
+      if (nd.some(x => x.startsWith('ec'))) tip('kEc', '🍧 <b>Es Campur</b>: ketuk tombolnya, tunggu es diserut, lalu tambah <b>Sirup</b> dan sajikan.', 4.2);
+      return;
+    }
     if (waiting.length) tip('order', '👀 Pembeli pertama! Lihat gelembung pesanannya. Ketuk gelembung untuk nama menunya.', 4);
     const needs = waiting.flatMap(c => c.order.filter(o => !o.done).map(o => o.k));
     if (needs.some(x => x.startsWith('mi:')) && T.shown.order) tip('mi', '🍜 Ketuk <b>Mi Gurih</b> untuk merebus. Pesan telur? Ketuk <b>Telur</b> saat mi direbus.');
@@ -233,6 +318,7 @@ class App {
       this.drainFx();
       this.frame = (this.frame || 0) + 1;
       const covered = this.ui.paused();
+      if (!!this.r.b2 !== ((s.babak || 1) >= 2)) { this.r.setBabak(s.babak || 1); this.layout(); }
       if (!covered || this.frame % 4 === 0) this.r.draw(s, running ? dt : dt * (covered ? 1.4 : 0.35));
       this.ui.hud(dt);
       const k = s.kitchen;
@@ -240,7 +326,7 @@ class App {
       const ph = s.phase === 'buka' ? G.currentPhase(s) : null;
       const mood = (s.phase === 'tutup' || s.phase === 'ringkas' || (ph && ph.id === 'malam')) ? 'malam' : (ph && ph.rush) ? 'ramai' : 'pagi';
       this.audio.tick(dt, {
-        wok: running ? k.wok.filter(Boolean).length : 0, pots: running ? k.pots.filter(Boolean).length : 0, open,
+        wok: running ? k.wok.filter(Boolean).length + (k.teflon || []).filter(Boolean).length + ((k.grill || []).some(Boolean) ? 1 : 0) : 0, pots: running ? k.pots.filter(Boolean).length : 0, open,
         rain: open ? (s.weather === 'hujan' ? 0.5 : s.weather === 'hujanDeras' ? 1 : 0) : 0,
         minute: open ? s.minute : 400, busy: Math.min(1, s.customers.length / 5), scene: open, musicOn: true, mood,
       });

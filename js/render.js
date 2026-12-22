@@ -3,11 +3,12 @@
 // ============================================================
 import * as G from './game.js';
 import * as D from './data.js';
-import { rr, ellipse, shade, drawPerson, drawCat, drawDish, drawBowl, drawGorengan, drawGlass, drawSteam, drawIngredient, resolveLook, PAL } from './art.js';
+import { rr, ellipse, shade, drawPerson, drawCat, drawDish, drawBowl, drawGorengan, drawGlass, drawSteam, drawIngredient, resolveLook, PAL, drawNasiTelur, drawRoti, drawEsCampur } from './art.js';
 
 export const W = 400;
 export const KH = 350;
 const RH = 96; // tinggi rel tiket (potret)
+export const EXH = 114; // tinggi dapur kios tambahan (Babak 2)
 const SEAT_L = 92, SEAT_R = 308;
 
 export class Renderer {
@@ -23,22 +24,25 @@ export class Renderer {
     this.bindInput();
   }
 
+  get kh() { return this.b2 ? KH + EXH : KH; }
+  setBabak(n) { const b2 = n >= 2; if (b2 !== !!this.b2) { this.b2 = b2; this.resize(); } }
   resize() {
     const vw = window.innerWidth, vh = window.innerHeight;
     this.land = vw / vh > 1.1 && vw >= 700;
+    const kh = this.kh;
     if (this.land) {
       // laptop/desktop: warung di kiri, rel tiket + dapur di kanan
       this.CW = 820;
-      this.H = Math.round(Math.max(KH + 150, Math.min(700, this.CW * vh / vw)));
+      this.H = Math.round(Math.max(kh + 150, Math.min(this.b2 ? 780 : 700, this.CW * vh / vw)));
       this.SH = this.H;
-      this.RHn = this.H - KH - 8;
+      this.RHn = this.H - kh - 8;
       this.sceneOff = { x: 0, y: 0 }; this.railOff = { x: 412, y: 4 };
-      this.kitOff = { x: 412, y: this.H - KH - this.SH };
+      this.kitOff = { x: 412, y: this.H - kh - this.SH };
     } else {
       this.CW = W;
-      this.H = Math.round(Math.max(760, Math.min(960, W * vh / vw)));
+      this.H = Math.round(this.b2 ? Math.max(880, Math.min(1060, W * vh / vw)) : Math.max(760, Math.min(960, W * vh / vw)));
       this.RHn = RH;
-      this.SH = this.H - KH - RH;
+      this.SH = this.H - kh - RH;
       this.sceneOff = { x: 0, y: 0 }; this.railOff = { x: 0, y: this.SH };
       this.kitOff = { x: 0, y: RH };
     }
@@ -97,6 +101,8 @@ export class Renderer {
 
   // posisi kursi & pelanggan
   seatX(i, n) { return n <= 1 ? W / 2 : SEAT_L + i * (SEAT_R - SEAT_L) / (n - 1); }
+  // kios (Babak 2): 4 kursi konter di depan + 2 meja bundar x 2 kursi di belakang
+  kiosSeat(i) { return i < 4 ? { x: [78, 158, 242, 322][i], y: this.counterY + 16, s: 1.22, back: false } : { x: [112, 156, 244, 288][i - 4], y: this.counterY - 40, s: 0.9, back: true }; }
   get counterY() { return this.SH - 46; }
   get streetY() { return Math.round(this.SH * 0.56); }
   custPos(s, c) {
@@ -105,6 +111,7 @@ export class Renderer {
     let target, pose = 'sit', scale = 1;
     // posisi tetap: kursi di tengah, antrean di kiri belakang, driver OjekKu di kanan belakang
     if (c.ojek) { const idx = s.customers.filter(x => x.ojek && x.st !== 'leave').indexOf(c); target = { x: 374 - Math.max(0, idx) * 26, y: cy - 44, s: 0.86, pose: 'stand' }; }
+    else if (c.seat != null && this.b2) { const k = this.kiosSeat(c.seat); target = { x: k.x, y: k.y, s: k.s, pose: 'sit', back: k.back }; }
     else if (c.seat != null) target = { x: this.seatX(c.seat, n), y: cy + 16, s: n > 4 ? 1.22 : 1.42, pose: 'sit' };
     else { const idx = s.customers.filter(x => x.st === 'queue').indexOf(c); target = { x: 26 + idx * 26, y: cy - 44, s: 0.86, pose: 'stand' }; }
     const sy = this.streetY - 16;
@@ -177,6 +184,7 @@ export class Renderer {
   draw(s, dt) {
     this.t += dt;
     const ctx = this.ctx;
+    this.setBabak(s.babak || 1);
     this.regions = [];
     this.need = {};
     for (const c of s.customers) if (c.st === 'order') for (const o of c.order) if (!o.done) this.need[o.k] = (this.need[o.k] || 0) + 1;
@@ -203,7 +211,9 @@ export class Renderer {
   ticketStatus(s) {
     const k = s.kitchen;
     const pool = { bowls: k.bowls.map((b, i) => b ? { b, i } : null).filter(Boolean), pots: k.pots.map((p, i) => p ? { p, i } : null).filter(Boolean),
-      glasses: k.glasses.map((g, i) => g ? { g, i } : null).filter(Boolean), rack: k.rack.map((r, i) => ({ r, i })), wok: k.wok.map((w, i) => w ? { w, i } : null).filter(Boolean) };
+      glasses: k.glasses.map((g, i) => g ? { g, i } : null).filter(Boolean), rack: k.rack.map((r, i) => ({ r, i })), wok: k.wok.map((w, i) => w ? { w, i } : null).filter(Boolean),
+      plates: (k.plates || []).map((p, i) => p ? { p, i } : null).filter(Boolean), teflon: (k.teflon || []).map((t, i) => t ? { t, i } : null).filter(Boolean),
+      grill: (k.grill || []).map((r, i) => r ? { r, i } : null).filter(Boolean), ec: (k.ec || []).map((e, i) => e ? { e, i } : null).filter(Boolean) };
     const take = (arr, f) => { const i = arr.findIndex(f); return i < 0 ? null : arr.splice(i, 1)[0]; };
     const tickets = s.customers.filter(c => c.st === 'order' || c.st === 'ask').sort((a, b) => a.arrivedAt - b.arrivedAt);
     return tickets.map(c => ({ c, items: c.order.map(o => {
@@ -221,6 +231,27 @@ export class Renderer {
         if (d.cabai) steps.push([d.cabai > 1 ? 'Cabai x2' : 'Cabai', !!bowl && bowl.cabai >= d.cabai]);
         if (d.kornet) steps.push(['Kornet', !!bowl?.kornet]);
         return { o, d, st: st || 'belum', steps };
+      }
+      if (d.st === 'nt') {
+        let it = take(pool.plates, x => x.p.cabai === d.cabai);
+        if (it) return { o, d, st: 'siap', steps: [] };
+        it = take(pool.plates, x => x.p.cabai < d.cabai); const tf = it ? null : take(pool.teflon, () => true);
+        const steps = [['Telur', !!(it || tf)], ['Nasi', !!it]]; if (d.cabai) steps.push(['Sambal', false]);
+        return { o, d, st: it || tf ? 'proses' : 'belum', steps };
+      }
+      if (d.st === 'rb') {
+        let it = take(pool.grill, x => x.r.top === d.top && G.rotiState(x.r) === 'matang');
+        if (it) return { o, d, st: 'siap', steps: [] };
+        it = take(pool.grill, x => !x.r.top || (d.top === 'ck' && x.r.top === 'coklat'));
+        const r = it?.r; const tops = d.top === 'ck' ? [['Cokelat', r?.top === 'coklat'], ['Keju', false]] : [[d.top === 'keju' ? 'Keju' : 'Cokelat', false]];
+        return { o, d, st: it ? 'proses' : 'belum', steps: [['Panggang', !!r], ['Balik', !!r?.flip], ...tops] };
+      }
+      if (d.st === 'ec') {
+        let it = take(pool.ec, x => x.e.sirup && x.e.susu === d.susu);
+        if (it) return { o, d, st: 'siap', steps: [] };
+        it = take(pool.ec, x => !x.e.susu); const e = it?.e;
+        const steps = [['Es', !!e && e.t >= D.COOK.serut], ['Sirup', !!e?.sirup]]; if (d.susu) steps.push(['Susu', false]);
+        return { o, d, st: it ? 'proses' : 'belum', steps };
       }
       if (d.st === 'bar') {
         const key = o.k;
@@ -388,7 +419,7 @@ export class Renderer {
     // lantai teras
     const py = this.streetY + 10;
     const fl = ctx.createLinearGradient(0, py, 0, SH);
-    fl.addColorStop(0, '#d9c2a0'); fl.addColorStop(1, '#b89670');
+    if (this.b2) { fl.addColorStop(0, '#e9e4dc'); fl.addColorStop(1, '#c9c2b6'); } else { fl.addColorStop(0, '#d9c2a0'); fl.addColorStop(1, '#b89670'); }
     ctx.fillStyle = fl; ctx.fillRect(0, py, W, SH - py);
     ctx.strokeStyle = 'rgba(90,60,30,.18)'; ctx.lineWidth = 1;
     for (let x = -40; x < W + 40; x += 34) { ctx.beginPath(); ctx.moveTo(W / 2 + (x - W / 2) * 0.6, py); ctx.lineTo(x, SH); ctx.stroke(); }
@@ -396,16 +427,21 @@ export class Renderer {
     if (wet) { ctx.fillStyle = 'rgba(120,150,190,.18)'; ctx.fillRect(0, py, W, 8); }
     // dekorasi teras: tanaman pot, motor parkir
     this.drawPorchDecor(s);
+    // kios: meja bundar belakang + pelanggannya
+    if (this.b2) {
+      for (const { c, p } of cs) if (p.pose === 'sit' && p.back) this.drawCustomer(s, c, p);
+      this.drawBackTables(s, cs);
+    }
     // pelanggan berdiri (antre & ojol)
     for (const { c, p } of cs) if (p.pose === 'stand' || (p.pose === 'walk' && p.s >= 0.7)) this.drawCustomer(s, c, p);
     // bangku
     this.drawBench(s);
     // pelanggan duduk
-    for (const { c, p } of cs) if (p.pose === 'sit') this.drawCustomer(s, c, p);
+    for (const { c, p } of cs) if (p.pose === 'sit' && !p.back) this.drawCustomer(s, c, p);
     // meja/konter
     this.drawCounter(s);
     // tangan pelanggan di atas meja & makanan saat makan
-    for (const { c, p } of cs) if (p.pose === 'sit' && (c.st === 'eat' || c.st === 'lima' || c.st === 'order')) this.drawTableItems(s, c, p);
+    for (const { c, p } of cs) if (p.pose === 'sit' && !p.back && (c.st === 'eat' || c.st === 'lima' || c.st === 'order')) this.drawTableItems(s, c, p);
     // kucing
     if (s.cat) { const cx = 336, cy = this.counterY + 4; drawCat(ctx, cx, cy, 0.62, this.t, s.cat.fed); this.reg('cat', cx - 22, cy - 50, 44, 50, () => this.hooks.onCat()); if (!s.cat.fed) this.miniBubble(cx, cy - 58, 'Meong?', '#ffe0b2'); }
     // borongan
@@ -445,16 +481,26 @@ export class Renderer {
 
   drawBackdrop(s, night) {
     const SH = this.SH;
-    const key = `${SH}|${this.dpr}|${s.ended === 'menang'}`;
+    const rivalOpen = !!(s.rival && s.rival.open);
+    const key = `${SH}|${this.dpr}|${s.ended === 'menang'}|${!!this.b2}|${rivalOpen}`;
     if (this.bgKey !== key) {
       this.bgKey = key;
       const c = document.createElement('canvas'); c.width = Math.round(W * this.dpr); c.height = Math.round(SH * this.dpr);
       const x = c.getContext('2d'); x.scale(this.dpr, this.dpr);
-      this.windows = paintBackdrop(x, SH, this.streetY, s.ended === 'menang');
+      this.windows = this.b2 ? paintBackdropKios(x, SH, this.streetY, rivalOpen) : paintBackdrop(x, SH, this.streetY, s.ended === 'menang');
       this.bg = c;
     }
     const ctx = this.ctx;
     ctx.drawImage(this.bg, 0, 0, W, SH);
+    if (this.b2) {
+      // lampu Kafe Senja & antrean kecil di depannya
+      const ky = this.streetY - 4;
+      if (rivalOpen) {
+        for (let i = 0; i < 9; i++) ellipse(ctx, 300 + i * 11, ky - 98 + Math.sin(i / 8 * Math.PI) * 6, 2, 2.2, night > 0.2 ? ['#ffe082', '#ffab91', '#fff59d'][i % 3] : '#eee');
+        if (s.phase === 'buka' && night < 0.9) for (let i = 0; i < (s.event === 'kafePromo' ? 4 : 2); i++) drawPerson(ctx, { seed: 900 + i, outfit: i % 2 ? 'kantoran' : 'mahasiswa', female: !!(i % 2), skin: (i * 2) % 6, face: 0, hair: i % 2 ? 'kerudung' : 'pendek', hairCol: 0, kerudungCol: i, clothCol: i + 2 }, 318 + i * 14, ky - 22, 0.32, { pose: 'stand', t: this.t + i });
+      }
+      return;
+    }
     // jemuran bergoyang
     const jy = SH * 0.31;
     ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(150, jy); ctx.quadraticCurveTo(185, jy + 6, 220, jy); ctx.stroke();
@@ -477,17 +523,29 @@ export class Renderer {
     const busy = (s.phase === 'buka') ? 1 : 0.4;
     if (this.lite) { this.passers = []; this.bikes = []; return; }
     if (Math.random() < dt * 0.35 * busy && this.passers.length < 4) this.passers.push({ x: Math.random() < 0.5 ? -20 : W + 20, dir: 0, look: randLook(), t: 0, sp: 22 + Math.random() * 14 });
-    if (Math.random() < dt * 0.13 * busy && this.bikes.length < 2) this.bikes.push({ x: Math.random() < 0.5 ? -60 : W + 60, t: 0, col: PAL.cloth[(Math.random() * 8) | 0], look: randLook(), ojol: Math.random() < 0.4 });
+    const bb = this.b2 ? 3 : 1;
+    if (Math.random() < dt * 0.13 * busy * bb && this.bikes.length < 2 * bb) this.bikes.push({ x: Math.random() < 0.5 ? -60 : W + 60, t: 0, col: PAL.cloth[(Math.random() * 8) | 0], look: randLook(), ojol: Math.random() < 0.4, car: this.b2 && Math.random() < 0.3, lane: Math.random() < 0.5 ? 0 : 1 });
     for (const p of this.passers) {
       p.dir ||= p.x < 0 ? 1 : -1; p.x += p.dir * p.sp * dt; p.t += dt;
       drawPerson(ctx, p.look, p.x, sy - 8, 0.42, { pose: 'walk', t: p.t * 1.2 });
     }
     this.passers = this.passers.filter(p => p.x > -40 && p.x < W + 40);
     for (const b of this.bikes) {
-      b.dir ||= b.x < 0 ? 1 : -1; b.x += b.dir * 120 * dt; b.t += dt;
-      this.drawBike(b.x, sy + 2, b.dir, b);
+      b.dir ||= b.x < 0 ? 1 : -1; b.x += b.dir * (b.car ? 90 : 120) * dt; b.t += dt;
+      const yy = this.b2 ? sy - 12 + (b.dir > 0 ? 12 : 0) : sy + 2;
+      if (b.car) this.drawCar(b.x, yy, b.dir, b); else this.drawBike(b.x, yy, b.dir, b);
     }
     this.bikes = this.bikes.filter(b => b.x > -80 && b.x < W + 80);
+  }
+  drawCar(x, y, dir, b) {
+    const ctx = this.ctx;
+    ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
+    ellipse(ctx, 0, 6, 34, 4, 'rgba(0,0,0,.2)');
+    ctx.fillStyle = b.col; rr(ctx, -32, -14, 64, 16, 5); ctx.fill(); rr(ctx, -18, -26, 34, 14, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(200,230,255,.85)'; rr(ctx, -15, -23, 13, 9, 2); ctx.fill(); rr(ctx, 1, -23, 12, 9, 2); ctx.fill();
+    ctx.fillStyle = '#fff59d'; ctx.fillRect(28, -10, 4, 4); ctx.fillStyle = '#e53935'; ctx.fillRect(-32, -10, 3, 4);
+    for (const wx of [-19, 19]) { ellipse(ctx, wx, 3, 7, 7, '#222'); ellipse(ctx, wx, 3, 3, 3, '#999'); }
+    ctx.restore();
   }
   drawBike(x, y, dir, b) {
     const ctx = this.ctx;
@@ -509,8 +567,21 @@ export class Renderer {
     if (s.upgrades.cooler) { ctx.fillStyle = '#2f7fd1'; rr(ctx, W - 34, y - 26, 30, 24, 4); ctx.fill(); ctx.fillStyle = '#fff'; rr(ctx, W - 34, y - 26, 30, 7, 3); ctx.fill(); }
   }
 
+  drawBackTables(s, cs) {
+    const ctx = this.ctx, y = this.counterY - 40;
+    for (const tx of [134, 266]) {
+      ellipse(ctx, tx, y + 26, 30, 5, 'rgba(0,0,0,.15)');
+      ctx.fillStyle = '#5d4037'; ctx.fillRect(tx - 2, y + 4, 4, 22);
+      ellipse(ctx, tx, y + 3, 30, 7, '#a1693d'); ellipse(ctx, tx, y + 1, 28, 6, '#c68a52');
+    }
+    for (const { c, p } of cs) if (p.pose === 'sit' && p.back && c.st === 'eat') { const k = c.order[0]?.k; if (k) drawDish(ctx, k, p.x + (p.x < 134 || (p.x > 200 && p.x < 266) ? 8 : -8), y + 2, 0.45, { t: this.t, steam: false }); }
+  }
   drawBench(s) {
     const ctx = this.ctx, y = this.counterY + 4;
+    if (this.b2) { // kursi bar kios
+      for (const x of [78, 158, 242, 322]) { ctx.fillStyle = '#37474f'; ctx.fillRect(x - 2, y, 4, 16); ellipse(ctx, x, y, 12, 4, '#e53935'); }
+      return;
+    }
     const benches = s.upgrades.bangku ? [[30, 170], [230, 370]] : [[50, 350]];
     if (s.upgrades.bangku3) { ctx.fillStyle = '#c0392b'; rr(ctx, 10, y + 4, W - 20, 10, 3); ctx.fill(); }
     for (const [a, b] of benches) {
@@ -588,7 +659,33 @@ export class Renderer {
     this.reg('crate', x - 4, y - 20, 58, 50, () => this.hooks.onCrate());
   }
 
+  drawKiosFrame(s, night) {
+    const ctx = this.ctx, SH = this.SH, ay = SH * 0.12;
+    const lampOn = !(s.event === 'matiLampu' && s.minute >= 1080);
+    // pilar keramik kiri-kanan
+    for (const x of [0, W - 12]) { ctx.fillStyle = '#d7ccc8'; ctx.fillRect(x, 0, 12, SH); ctx.strokeStyle = 'rgba(0,0,0,.08)'; for (let y = 0; y < SH; y += 14) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 12, y); ctx.stroke(); } }
+    // kotak pintu gulung di atas
+    const g = ctx.createLinearGradient(0, 0, 0, ay); g.addColorStop(0, '#9aa3ab'); g.addColorStop(1, '#78828c');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, ay);
+    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; for (let y = 3; y < ay; y += 4) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.fillStyle = '#5f6870'; ctx.fillRect(0, ay - 4, W, 4);
+    // papan nama kios
+    const neon = s.upgrades.neon, lit = neon && night > 0.25 && lampOn ? (Math.sin(this.t * 3) > -0.95 ? 1 : 0.3) : 0;
+    ctx.save(); ctx.fillStyle = neon ? '#1b1230' : '#c0392b'; rr(ctx, W / 2 - 84, ay * 0.12, 168, ay * 0.72, 6); ctx.fill();
+    if (neon) { ctx.shadowColor = '#ffcc33'; ctx.shadowBlur = 16 * lit; ctx.strokeStyle = lit ? '#ffe082' : '#8d6e63'; ctx.lineWidth = 1.5; rr(ctx, W / 2 - 80, ay * 0.12 + 3, 160, ay * 0.72 - 6, 5); ctx.stroke(); }
+    ctx.fillStyle = neon ? (lit ? '#fff3c4' : '#ffd54a') : '#fff8e7'; ctx.font = `900 ${Math.round(ay * 0.42)}px system-ui`; ctx.textAlign = 'center'; ctx.fillText('MAMPIR DULU!', W / 2, ay * 0.62);
+    ctx.restore();
+    // lampu TL
+    for (const lx of [90, 310]) { ctx.fillStyle = lampOn && night > 0.2 ? '#fffde7' : '#eceff1'; rr(ctx, lx - 26, ay + 2, 52, 5, 2); ctx.fill(); }
+    // papan menu tulis tangan di pilar kiri
+    ctx.save(); ctx.translate(40, ay + 46); ctx.rotate(-0.04); ctx.fillStyle = '#263238'; rr(ctx, -26, -22, 52, 46, 4); ctx.fill(); ctx.strokeStyle = '#8d6e63'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 6.5px system-ui'; ctx.textAlign = 'center'; ['MENU', 'Nasi Telur', 'Roti Bakar', 'Es Campur', 'Kopi · Mi'].forEach((t, i) => { ctx.fillStyle = i ? '#ffe082' : '#fff'; ctx.fillText(t, 0, -12 + i * 8.5); }); ctx.restore();
+    // renceng saset tetap ada
+    const sach = ['#c0392b', '#f1c40f', '#6d4c41', '#27ae60', '#e67e22', '#8e44ad'];
+    for (const [sx, n] of [[W - 30, 6], [W - 18, 7]]) for (let i = 0; i < n; i++) { const sw = Math.sin(this.t * 1.7 + sx + i * 0.4) * (i * 0.4); ctx.fillStyle = sach[(i + sx) % sach.length]; rr(ctx, sx - 5 + sw, ay + 4 + i * 13, 10, 12, 2); ctx.fill(); }
+  }
   drawAwning(s, night) {
+    if (this.b2) return this.drawKiosFrame(s, night);
     const ctx = this.ctx, SH = this.SH;
     const ay = SH * 0.1;
     // tiang
@@ -754,9 +851,9 @@ export class Renderer {
 
   // ---------------- DAPUR ----------------
   drawKitchen(s, dt) {
-    const ctx = this.ctx, y0 = this.SH, H = this.SH + KH;
+    const ctx = this.ctx, y0 = this.SH, H = this.SH + this.kh;
     // dinding keramik
-    ctx.fillStyle = '#e7dcc8'; ctx.fillRect(0, y0, W, KH);
+    ctx.fillStyle = '#e7dcc8'; ctx.fillRect(0, y0, W, this.kh);
     ctx.strokeStyle = 'rgba(120,100,70,.18)'; ctx.lineWidth = 1;
     for (let y = y0; y < H; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     for (let x = 0; x < W; x += 20) { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, H); ctx.stroke(); }
@@ -766,8 +863,10 @@ export class Renderer {
     this.panelMi(s, px[0], y0 + 6, L);
     this.panelWok(s, px[1], y0 + 6, L);
     this.panelBar(s, px[2], y0 + 6, L);
+    if (this.b2) this.panelKios(s, 4, y0 + KH - 4, L);
     this.lastLayout = L;
     // pembantu
+    if (s.upgrades.sari && this.b2 && s.phase === 'buka') { ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(ctx, W - 110, y0 + KH - 20, 104, 14, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 8.5px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Sari menjaga bar', W - 58, y0 + KH - 10); }
     if (s.upgrades.helper && G.currentPhase(s)?.rush && s.phase === 'buka') { ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(ctx, W / 2 - 52, H - 18, 104, 15, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Ucup sedang membantu', W / 2, H - 7.5); }
     // pemilih gaya mi
     if (this.stylePot != null) this.drawStylePicker(s, px[0], y0 + 6);
@@ -834,6 +933,120 @@ export class Renderer {
     ctx.restore();
     if (opt.hint && !(stock != null && stock <= 0)) { ctx.save(); const a = 0.5 + Math.sin(this.t * 7) * 0.4; ctx.strokeStyle = `rgba(255,152,0,${a})`; ctx.lineWidth = 3; rr(ctx, x - 1, y - 1, w + 2, h + 2, 11); ctx.stroke(); ctx.restore(); }
     this.reg(id, x, y, w, h, onTap);
+  }
+
+  // ---------------- DAPUR KIOS (Babak 2) ----------------
+  miniPanel(x, y, w, h, title, col) {
+    const ctx = this.ctx;
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; rr(ctx, x + 1, y + 2, w, h, 10); ctx.fill();
+    const fg = ctx.createLinearGradient(0, y, 0, y + h); fg.addColorStop(0, '#b97a47'); fg.addColorStop(1, '#8a5530');
+    ctx.fillStyle = fg; rr(ctx, x, y, w, h, 10); ctx.fill();
+    const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#fffaf1'); g.addColorStop(1, '#f2e2c6');
+    ctx.fillStyle = g; rr(ctx, x + 3, y + 17, w - 6, h - 20, 8); ctx.fill();
+    ctx.fillStyle = col; rr(ctx, x + 8, y + 2, w - 16, 14, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '900 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText(title, x + w / 2, y + 12.5);
+  }
+  sbtn(s, id, x, y, w, h, label, iconId, stock, onTap, opt = {}) {
+    // tombol kecil dapur kios
+    const icon = iconId ? (ctx, cx, cy) => drawIngredient(ctx, iconId, cx, cy + 1, 0.55) : null;
+    if (opt.locked) return this.btn(s, id, x, y, w, h, '', null, null, null, { locked: true, lockText: 'Rahasia' });
+    const ctx = this.ctx;
+    this.btn(s, id, x, y, w, h, '', icon || (() => {}), stock, onTap, opt);
+    ctx.fillStyle = '#4e342e'; ctx.font = '800 8.5px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h - 4);
+  }
+  panelKios(s, x0, y, L) {
+    const ctx = this.ctx, k = s.kitchen, need = this.need, h = EXH - 6;
+    const anyOrder = s.customers.some(c => c.st === 'order');
+    // ---- NASI TELUR ----
+    let x = x0, w = 152;
+    this.miniPanel(x, y, w, h, 'NASI TELUR', '#d4552e');
+    const nt = k.teflon.length, npl = k.plates.length, slotW = (w - 8) / (nt + npl), cy = y + 46;
+    for (let i = 0; i < nt; i++) {
+      const cx = x + 4 + slotW * i + slotW / 2; const t = k.teflon[i]; const st = G.teflonState(t);
+      if (t && s.inv.gas > 0) for (let f = -1; f <= 1; f++) { ctx.fillStyle = 'rgba(66,165,245,.85)'; ctx.beginPath(); ctx.moveTo(cx + f * 6 - 2.5, cy + 12); ctx.quadraticCurveTo(cx + f * 6, cy + 4 - Math.sin(this.t * 25 + f) * 2, cx + f * 6 + 2.5, cy + 12); ctx.fill(); }
+      ellipse(ctx, cx, cy + 2, 14, 7, '#2b2f35'); ctx.fillStyle = '#1f2226'; ctx.fillRect(cx + 12, cy, 10, 3);
+      if (t) {
+        const C = D.COOK.teflon; const q = Math.min(1, t.t / C.done);
+        ctx.fillStyle = st === 'gosong' ? '#4e342e' : st === 'coklat' ? '#c98a2b' : `rgb(${250 - q * 20},${235 - q * 45},${180 - q * 120})`;
+        ctx.beginPath(); ctx.ellipse(cx, cy, 10, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+        if (st === 'pas') { ctx.save(); ctx.globalAlpha = 0.5 + Math.sin(this.t * 10) * 0.3; ellipse(ctx, cx, cy, 12, 6, null, '#fff59d', 2); ctx.restore(); }
+        this.cookRing(cx, cy - 20, t.t, C, st === 'coklat' ? 'lembek' : st);
+        this.reg('teflon' + i, cx - slotW / 2, cy - 30, slotW, 46, () => st === 'gosong' ? this.hooks.act('trashTeflon', i) : this.hooks.act('liftTeflon', i), () => this.hooks.act('trashTeflon', i));
+      }
+    }
+    for (let i = 0; i < npl; i++) {
+      const cx = x + 4 + slotW * (nt + i) + slotW / 2; const p = k.plates[i];
+      if (!p) { ctx.setLineDash([3, 3]); ellipse(ctx, cx, cy + 4, Math.min(14, slotW / 2 - 2), 5, null, 'rgba(120,90,60,.3)', 1.4); ctx.setLineDash([]); continue; }
+      const key = G.ntKey(p.cabai);
+      ctx.save(); ctx.translate(cx, cy + 4); const sc = 0.62 * this.pressScale('plate' + i); ctx.scale(sc, sc); drawNasiTelur(ctx, p, this.t + i, true); ctx.restore();
+      if (need[key]) this.cue(cx - slotW / 2 + 1, cy - 14, slotW - 2, 30, '');
+      else if (anyOrder) this.warn(cx - slotW / 2 + 1, cy - 14, slotW - 2, 30, need['nt:c1'] && !p.cabai ? 'Tambah sambal' : 'Tak dipesan');
+      this.reg('plate' + i, cx - slotW / 2, cy - 18, slotW, 36, () => { if (!need[key] && anyOrder) return this.hooks.nope((need['nt:c1'] && !p.cabai ? 'Tambah sambal' : 'Belum ada yang pesan ini') + '. Tekan lama untuk buang'); this.hooks.act('servePlate', i); }, () => this.hooks.act('trashPlate', i));
+    }
+    const ntNeed = (need['nt:c0'] || 0) + (need['nt:c1'] || 0), ntIn = k.teflon.filter(Boolean).length + k.plates.filter(Boolean).length;
+    const by = y + h - 40, bh = 36;
+    this.sbtn(s, 'kNasi', x + 4, by, 72, bh, 'Nasi Telur', 'telur', Math.min(s.inv.nasi, s.inv.telur), () => this.hooks.act('startNasiTelur'), { col: '#fff3c4', hint: ntNeed > ntIn && k.teflon.some(t => !t) });
+    this.sbtn(s, 'kSambal', x + 78, by, 70, bh, 'Sambal', 'cabai', s.inv.cabai, () => this.hooks.act('addSambal'), { col: '#ffe0e0', hint: (need['nt:c1'] || 0) > k.plates.filter(p => p && p.cabai).length && k.plates.some(p => p && !p.cabai) });
+    // ---- ROTI BAKAR ----
+    x = x0 + 154; w = 118;
+    this.miniPanel(x, y, w, h, 'ROTI BAKAR', '#a0522d');
+    const ng = k.grill.length, gw = (w - 8) / ng;
+    ctx.fillStyle = '#3a3f46'; rr(ctx, x + 6, cy - 4, w - 12, 18, 4); ctx.fill();
+    ctx.strokeStyle = '#5c636b'; ctx.lineWidth = 1; for (let gx = x + 10; gx < x + w - 8; gx += 6) { ctx.beginPath(); ctx.moveTo(gx, cy - 3); ctx.lineTo(gx, cy + 13); ctx.stroke(); }
+    for (let i = 0; i < ng; i++) {
+      const cx = x + 4 + gw * i + gw / 2; const r = k.grill[i];
+      if (!r) continue;
+      const st = G.rotiState(r);
+      ctx.save(); ctx.translate(cx, cy + 6); const sc = 0.68 * this.pressScale('grill' + i); ctx.scale(sc, sc); drawRoti(ctx, { ...r, done: st === 'matang' }, this.t + i); ctx.restore();
+      const C = D.COOK.grill;
+      if (st === 'sisiA' || st === 'sisiB') this.cookRingSimple(cx, cy - 20, Math.min(1, r.t / C.side));
+      if (st === 'balik') this.cue(cx - gw / 2 + 1, cy - 14, gw - 2, 32, r.t > C.late ? 'Balik!!' : 'Balik!');
+      if (st === 'gosong') { ctx.fillStyle = '#d84315'; ctx.font = '900 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('gosong', cx, cy - 18); }
+      if (st === 'matang') {
+        const key = G.rbKey(r.top);
+        if (!r.top) { ctx.fillStyle = '#fb8c00'; rr(ctx, cx - 20, cy - 26, 40, 12, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '900 7.5px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Topping?', cx, cy - 17.5); }
+        else if (need[key]) this.cue(cx - gw / 2 + 1, cy - 14, gw - 2, 32, '');
+        else if (anyOrder) this.warn(cx - gw / 2 + 1, cy - 14, gw - 2, 32, need['rb:ck'] && r.top === 'coklat' ? 'Tambah keju' : 'Tak dipesan');
+      }
+      this.reg('grill' + i, cx - gw / 2, cy - 28, gw, 46, () => {
+        if (st === 'gosong') return this.hooks.act('trashRoti', i);
+        if (st === 'balik') return this.hooks.act('flipRoti', i);
+        if (st === 'sisiA') return this.hooks.nope('Tunggu sisi bawah kecokelatan, lalu balik');
+        if (st === 'sisiB') return this.hooks.nope('Sebentar lagi matang');
+        if (!r.top) return this.hooks.nope('Pilih topping: Cokelat atau Keju');
+        if (!need[G.rbKey(r.top)] && anyOrder) return this.hooks.nope('Belum ada yang pesan ini. Tekan lama untuk buang');
+        this.hooks.act('serveRoti', i);
+      }, () => this.hooks.act('trashRoti', i));
+    }
+    const rbNeed = (need['rb:coklat'] || 0) + (need['rb:keju'] || 0) + (need['rb:ck'] || 0);
+    const topHint = (t) => k.grill.some(r => r && G.rotiState(r) === 'matang' && !r.top) && (need['rb:' + t] || (t === 'coklat' && need['rb:ck']));
+    const bw3 = (w - 12) / 3;
+    this.sbtn(s, 'kRoti', x + 4, by, bw3, bh, 'Roti', 'roti', s.inv.roti, () => this.hooks.act('startRoti'), { col: '#fff3c4', hint: rbNeed > k.grill.filter(Boolean).length && k.grill.some(r => !r) });
+    this.sbtn(s, 'kCoklat', x + 6 + bw3, by, bw3, bh, 'Cokelat', 'cokelat', s.inv.cokelat, () => this.hooks.act('addTopping', 'coklat'), { col: '#efe1d1', hint: !!topHint('coklat') });
+    this.sbtn(s, 'kKeju', x + 8 + bw3 * 2, by, bw3, bh, 'Keju', 'keju', s.inv.keju, () => this.hooks.act('addTopping', 'keju'), { col: '#fff59d', hint: !!topHint('keju') || (!!need['rb:ck'] && k.grill.some(r => r && r.top === 'coklat')) });
+    // ---- ES CAMPUR ----
+    x = x0 + 274; w = 118;
+    this.miniPanel(x, y, w, h, 'ES CAMPUR', '#d81b60');
+    const ne = k.ec.length, ew = (w - 8) / ne;
+    for (let i = 0; i < ne; i++) {
+      const cx = x + 4 + ew * i + ew / 2; const e = k.ec[i];
+      if (!e) { ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(120,90,60,.35)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - 12, cy - 4); ctx.quadraticCurveTo(cx - 10, cy + 10, cx, cy + 11); ctx.quadraticCurveTo(cx + 10, cy + 10, cx + 12, cy - 4); ctx.stroke(); ctx.setLineDash([]); continue; }
+      ctx.save(); ctx.translate(cx, cy + 10); const sc = 0.8 * this.pressScale('ec' + i); ctx.scale(sc, sc); drawEsCampur(ctx, e, this.t + i); ctx.restore();
+      if (e.t < D.COOK.serut) this.cookRingSimple(cx, cy - 20, e.t / D.COOK.serut);
+      else if (!e.sirup) { ctx.fillStyle = '#fb8c00'; rr(ctx, cx - 18, cy - 26, 36, 12, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '900 7.5px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Sirup?', cx, cy - 17.5); }
+      else { const key = G.ecKey(e); if (need[key]) this.cue(cx - ew / 2 + 1, cy - 14, ew - 2, 32, ''); else if (anyOrder) this.warn(cx - ew / 2 + 1, cy - 14, ew - 2, 32, need['ec:susu'] && !e.susu && s.recipes.esSenja ? 'Tambah susu' : 'Tak dipesan'); }
+      this.reg('ec' + i, cx - ew / 2, cy - 28, ew, 46, () => {
+        if (e.t < D.COOK.serut) return this.hooks.nope('Esnya masih diserut');
+        if (!e.sirup) return this.hooks.nope('Tambah sirup dulu');
+        if (!need[G.ecKey(e)] && anyOrder) return this.hooks.nope('Belum ada yang pesan ini. Tekan lama untuk buang');
+        this.hooks.act('serveEc', i);
+      }, () => this.hooks.act('trashEc', i));
+    }
+    const ecNeed = (need.ec || 0) + (need['ec:susu'] || 0);
+    this.sbtn(s, 'kEs', x + 4, by, 50, bh, 'Es Campur', 'buah', Math.min(s.inv.buah, s.inv.es), () => this.hooks.act('startEsCampur'), { col: '#fce4ec', hint: ecNeed > k.ec.filter(Boolean).length && k.ec.some(e => !e) });
+    this.sbtn(s, 'kSirup', x + 56, by, 28, bh, 'Sirup', 'sirup', s.inv.sirup, () => this.hooks.act('addSirup'), { col: '#ffebee', hint: k.ec.some(e => e && !e.sirup && e.t >= D.COOK.serut) });
+    if (s.recipes.esSenja) this.sbtn(s, 'kSusuEc', x + 86, by, 28, bh, 'Susu', 'susu', s.inv.susu, () => this.hooks.act('addSusuEc'), { col: '#fff8e1' });
+    else this.btn(s, 'kSusuEc', x + 86, by, 28, bh, '', null, null, null, { locked: true, lockText: ' ' });
   }
 
   panelMi(s, x, y, L) {
@@ -1200,7 +1413,58 @@ function paintBackdrop(ctx, SH, streetY, won) {
   return windows;
 }
 
-function dishShort(k) { return G.dishName(k).replace('Tempe Goreng', 'Tempe').replace('Pisang Goreng', 'Pisang').replace(' + Telur Rebus', ' +Telur').replace(' + Telur Ceplok', ' +Ceplok').replace(' + Pedas x2', ' +Pedas2').replace(' + Pedas', ' +Pedas').replace(' + Kornet', ' +Kornet'); }
+// latar Babak 2: jalan raya di depan mulut gang, deretan ruko, Kafe Senja di seberang
+function paintBackdropKios(ctx, SH, streetY, rivalOpen) {
+  const windows = [];
+  const base = streetY - 26;
+  const shops = [
+    { x: -6, w: 78, h: 92, col: '#f3e5ab', sign: 'FOTOKOPI', sc: '#1565c0' },
+    { x: 74, w: 72, h: 108, col: '#d7e8d0', sign: 'KONTER HP', sc: '#2e7d32' },
+    { x: 148, w: 70, h: 98, col: '#f8d7c9', sign: 'LAUNDRY', sc: '#ad1457' },
+    { x: 220, w: 66, h: 112, col: '#dfe3ee', sign: 'APOTEK', sc: '#00897b' },
+  ];
+  for (const sp of shops) {
+    const top = base - sp.h;
+    ctx.fillStyle = sp.col; ctx.fillRect(sp.x, top, sp.w, sp.h);
+    ctx.fillStyle = shade(sp.col, -0.15); ctx.fillRect(sp.x - 2, top - 6, sp.w + 4, 8);
+    for (let f = 0; f < 2; f++) for (let i = 0; i < 2; i++) { const wx = sp.x + 10 + i * (sp.w - 32), wy = top + 10 + f * 26; ctx.fillStyle = '#8fb6c9'; ctx.fillRect(wx, wy, 14, 16); windows.push([wx + 1, wy + 1, 12, 14, windows.length]); }
+    ctx.fillStyle = sp.sc; rr(ctx, sp.x + 4, base - 44, sp.w - 8, 11, 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 7px system-ui'; ctx.textAlign = 'center'; ctx.fillText(sp.sign, sp.x + sp.w / 2, base - 36);
+    ctx.fillStyle = '#9aa4ad'; ctx.fillRect(sp.x + 6, base - 30, sp.w - 12, 30); ctx.strokeStyle = '#7d8790'; ctx.lineWidth = 1; for (let y = base - 28; y < base; y += 4) { ctx.beginPath(); ctx.moveTo(sp.x + 6, y); ctx.lineTo(sp.x + sp.w - 6, y); ctx.stroke(); }
+  }
+  // Kafe Senja (atau bangunan yang sedang direnovasi)
+  const kx = 288, kw = 118, kh = 116, ktop = base - kh;
+  ctx.fillStyle = rivalOpen ? '#f6e1d3' : '#d6d0c6'; ctx.fillRect(kx, ktop, kw, kh);
+  if (rivalOpen) {
+    ctx.fillStyle = '#4e6e5d'; ctx.fillRect(kx - 3, ktop - 8, kw + 6, 10);
+    ctx.fillStyle = 'rgba(255,236,200,.85)'; ctx.fillRect(kx + 8, base - 62, kw - 16, 58);
+    ctx.strokeStyle = '#4e6e5d'; ctx.lineWidth = 2; ctx.strokeRect(kx + 8, base - 62, kw - 16, 58); ctx.beginPath(); ctx.moveTo(kx + kw / 2, base - 62); ctx.lineTo(kx + kw / 2, base - 4); ctx.stroke();
+    for (const px of [kx + 20, kx + 40, kx + 78, kx + 98]) { ellipse(ctx, px, base - 24, 6, 2, '#8d6e63'); ctx.fillStyle = '#8d6e63'; ctx.fillRect(px - 1, base - 24, 2, 12); }
+    ctx.fillStyle = '#2f4a3d'; rr(ctx, kx + 14, ktop + 12, kw - 28, 18, 9); ctx.fill();
+    ctx.fillStyle = '#ffe9c7'; ctx.font = 'italic 800 11px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('Kafe Senja', kx + kw / 2, ktop + 25);
+    ctx.fillStyle = '#6d8f7b'; for (const px of [kx + 4, kx + kw - 14]) { ctx.fillRect(px, base - 18, 10, 14); ellipse(ctx, px + 5, base - 22, 8, 8, '#5c8a5c'); }
+  } else {
+    ctx.fillStyle = '#9e9e9e'; ctx.fillRect(kx + 8, base - 60, kw - 16, 56);
+    ctx.fillStyle = '#fff'; rr(ctx, kx + 10, ktop + 14, kw - 20, 20, 3); ctx.fill();
+    ctx.fillStyle = '#e53935'; ctx.font = '900 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('SEGERA BUKA', kx + kw / 2, ktop + 28);
+    ctx.strokeStyle = '#8d6e63'; ctx.lineWidth = 2; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(kx + 10 + i * 26, base - 4); ctx.lineTo(kx + 22 + i * 26, ktop + 40); ctx.stroke(); }
+  }
+  // trotoar
+  ctx.fillStyle = '#cfcfcf'; ctx.fillRect(0, base, W, 6);
+  // jalan raya dengan marka
+  const g = ctx.createLinearGradient(0, base + 6, 0, streetY + 12);
+  g.addColorStop(0, '#5f646b'); g.addColorStop(1, '#4b5056');
+  ctx.fillStyle = g; ctx.fillRect(0, base + 6, W, streetY + 12 - base - 6);
+  ctx.fillStyle = '#f5f5f5'; const my = (base + 6 + streetY + 12) / 2; for (let x = 0; x < W; x += 34) ctx.fillRect(x, my - 1.5, 18, 3);
+  ctx.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 40; i++) ctx.fillRect((i * 37) % W, base + 8 + (i * 13) % 24, 2, 1);
+  // tiang listrik & kabel
+  ctx.fillStyle = '#6d6d6d'; ctx.fillRect(70, base - 150, 5, 150);
+  ctx.strokeStyle = 'rgba(30,30,30,.55)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-10, base - 140 + i * 5); ctx.quadraticCurveTo(40, base - 120 + i * 6, 72, base - 146 + i * 2); ctx.quadraticCurveTo(250, base - 110 + i * 7, W + 10, base - 134 + i * 4); ctx.stroke(); }
+  return windows;
+}
+
+function dishShort(k) { return G.dishName(k).replace('Roti Bakar ', 'Roti ').replace('Nasi Telur + Sambal', 'Nasi Telur +Sambal').replace('Tempe Goreng', 'Tempe').replace('Pisang Goreng', 'Pisang').replace(' + Telur Rebus', ' +Telur').replace(' + Telur Ceplok', ' +Ceplok').replace(' + Pedas x2', ' +Pedas2').replace(' + Pedas', ' +Pedas').replace(' + Kornet', ' +Kornet'); }
 function fitText(ctx, t, maxW) { if (ctx.measureText(t).width <= maxW) return t; while (t.length > 3 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; }
 function woodGrain(ctx, x, y, w, h, col) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1; for (let i = 0; i < h; i += 5) { ctx.beginPath(); ctx.moveTo(x, y + i); for (let xx = 0; xx <= w; xx += 40) ctx.quadraticCurveTo(x + xx + 20, y + i + Math.sin(i * 0.7 + xx) * 2, x + xx + 40, y + i); ctx.stroke(); } ctx.restore(); }
 function wrapText(ctx, text, maxW, font) { ctx.save(); ctx.font = font; const words = text.split(' '), out = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; } if (cur) out.push(cur); ctx.restore(); return out; }

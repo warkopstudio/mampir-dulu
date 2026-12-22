@@ -1,6 +1,10 @@
-# Mampir Dulu! — Simulator Warkop (v1.2.1, versi uji)
+# Mampir Dulu! — Simulator Warkop (v1.3.0, versi uji)
 
 Game simulator warkop 2D untuk HP (web, bisa dipasang sebagai aplikasi/PWA). Kamu anak kos yang membuka warkop kecil di teras. Rebus mi, goreng bakwan, seduh kopi, layani pembeli, belanja di pasar subuh, dan kumpulkan **Rp1.000.000 dalam 14 hari** untuk menyewa kios di ujung gang.
+
+- **Babak 1 · Teras Kos:** target Rp1.000.000 dalam 14 hari.
+- **Babak 2 · Kios Depan Gang:** kios di jalan raya, 8 kursi, dapur kios (nasi telur, roti bakar, es campur), Sari si barista, dan Kafe Senja di seberang jalan. Target Rp2.200.000 dalam 14 hari untuk membuka warkop 24 jam (Babak 3, segera).
+- **Mode Bebas** (terbuka setelah menamatkan babak), **bintang 1-3 per hari**, rekor pribadi, dan **ulang hari** dari menu *Catatan Hari*. Ulang hari tidak mengubah saldo permainan utama.
 
 Situs statis murni: tidak perlu build, tidak perlu server. Cukup GitHub Pages.
 
@@ -24,6 +28,9 @@ Situs statis murni: tidak perlu build, tidak perlu server. Cukup GitHub Pages.
 | `js/ui.js`, `js/main.js` | Layar pasar, kelola, ringkasan, simpan otomatis |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Mode offline & ikon aplikasi |
 | `tools/` | Alat uji (simulasi 14 hari, halaman pratinjau gambar) |
+
+## Menyetel babak
+Semua angka babak ada di `js/data.js`: `BABAKS` (target, lama hari, biaya harian, modal awal Babak 2), `RAMP2` (tempo Babak 2), `RIVAL` (Kafe Senja), `STARS` (target untung untuk bintang), `EVENT_SCRIPT2`, `WEATHER_SCRIPT2`, `TEASERS2`, dan bagian Babak 2 di `INGREDIENTS`, `MENU`, `RECIPES`, `UPGRADES`, `BORONGAN`. Simulasi: `node tools/sim.mjs 8 biasa x 2` (angka terakhir = babak).
 
 ## Pengaturan cepat (js/data.js → CONFIG)
 - `gaId`: tempel ID Google Analytics 4 (bentuknya `G-XXXXXXX`). Kosong = pencatat mati.

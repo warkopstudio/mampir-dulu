@@ -6,7 +6,7 @@
 //  (lihat README bagian "Sumber harga").
 // ============================================================
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.3.0';
 
 // ============================================================
 //  PENGATURAN UNTUK PEMILIK GAME — isi di sini
@@ -34,7 +34,25 @@ export const GOAL = {
   monthDays: 31,
 };
 
-// Biaya harian tetap (dipotong saat tutup warung)
+// ---------- Babak cerita ----------
+// target: saldo yang harus dicapai. days: batas hari. start: tanggal hari 1. cost: biaya tetap harian.
+export const BABAKS = {
+  1: { name: 'Teras Kos', place: 'teras kos', target: 1000000, days: 14, start: { d: 24, m: 12 },
+       cost: { sewa: 25000, listrik: 10000 }, costLabel: 'Setoran teras & listrik', goalText: 'sewa kios di ujung gang', goalShort: 'Kios' },
+  2: { name: 'Kios Depan Gang', place: 'kios depan gang', target: 2200000, days: 14, start: { d: 8, m: 1 },
+       cost: { sewa: 50000, listrik: 15000 }, costLabel: 'Sewa kios & listrik', goalText: 'membuka warkop 24 jam', goalShort: 'Buka 24 Jam',
+       kioskCost: 1000000,          // dipotong dari saldo akhir Babak 1 (uang sewa kios)
+       startBonus: 100000,          // amplop selamatan pembukaan dari warga & langganan
+       seats: 8,                    // 4 kursi konter + 2 meja bundar x 2 kursi
+       startInv: { nasi: 10, roti: 8, cokelat: 12, buah: 8, sirup: 15, keju: 6 } },
+};
+// babak berikutnya yang belum dibuat (ditampilkan "segera")
+export const NEXT_BABAK = { 3: { name: 'Buka 24 Jam', desc: 'Shift malam, pegawai bergiliran, nobar bola sampai subuh.' } };
+
+// target untung harian untuk satu bintang (bintang lain: tak ada yang kabur, semua misi beres)
+export const STARS = { 1: { profit: 60000 }, 2: { profit: 190000 } };
+
+// Biaya harian tetap Babak 1 (lihat BABAKS untuk babak lain)
 export const DAILY_COST = {
   sewaTeras: 25000,         // setoran ke ibu kos untuk teras
   listrikAir: 10000,
@@ -70,10 +88,16 @@ export const INGREDIENTS = {
   kornet: { name: 'Kornet Sapi',       unit: 'porsi',  pack: 6,  base: 18000, vol: 0.05, spoil: null, icon: 'kornet', rare: true },
   jahe:   { name: 'Jahe Merah',        unit: 'porsi',  pack: 10, base: 5000,  vol: 0.08, spoil: null, icon: 'jahe',  rare: true },
   aren:   { name: 'Gula Aren Cair',    unit: 'porsi',  pack: 10, base: 8000,  vol: 0.04, spoil: null, icon: 'aren',  rare: true },
+  // bahan Babak 2 (kios): dijual di pasar mulai Babak 2
+  nasi:    { name: 'Nasi (Beras)',      unit: 'porsi', pack: 10, base: 13000, vol: 0.03, spoil: null, icon: 'nasi',    babak: 2 },
+  roti:    { name: 'Roti Tawar',        unit: 'porsi', pack: 8,  base: 16000, vol: 0.03, spoil: 3,    icon: 'roti',    babak: 2 },
+  cokelat: { name: 'Meses & Selai Cokelat', unit: 'porsi', pack: 12, base: 14000, vol: 0.04, spoil: null, icon: 'cokelat', babak: 2 },
+  buah:    { name: 'Buah Campur',       unit: 'porsi', pack: 8,  base: 18000, vol: 0.08, spoil: 2,    icon: 'buah',    babak: 2 },
+  sirup:   { name: 'Sirup Merah',       unit: 'porsi', pack: 15, base: 14000, vol: 0.03, spoil: null, icon: 'sirup',   babak: 2 },
 };
 
 // Pemakaian gas (% tabung per detik nyata saat kompor menyala)
-export const GAS_USE = { pot: 0.055, wok: 0.05, termos: 0.012 };
+export const GAS_USE = { pot: 0.055, wok: 0.05, termos: 0.012, teflon: 0.04, grill: 0.035 };
 
 // Stok awal (hari 1 sudah dibelikan sedikit oleh ibu kos supaya bisa langsung main)
 export const START_INV = { mi: 10, telur: 10, cabai: 20, tepung: 10, tempe: 10, pisang: 0, minyak: 35, kopi: 10, susu: 6, teh: 20, es: 10, gas: 100 };
@@ -127,6 +151,11 @@ export const MENU = {
   kopiHitam:  { name: 'Kopi Hitam',           station: 'bar', price: 4000, ref: 4000,  min: 1500, max: 12000 },
   kopiSusu:   { name: 'Kopi Susu',            station: 'bar', price: 5000, ref: 5000,  min: 2000, max: 12000 },
   esTeh:      { name: 'Es Teh',               station: 'bar', price: 4000, ref: 4000,  min: 1500, max: 12000 },
+  // menu kios (Babak 2)
+  nasiTelur:  { name: 'Nasi Telur',           station: 'nt', price: 10000, ref: 10000, min: 4000, max: 25000, babak: 2 },
+  rotiCoklat: { name: 'Roti Bakar Cokelat',   station: 'rb', price: 10000, ref: 10000, min: 4000, max: 25000, babak: 2 },
+  rotiKeju:   { name: 'Roti Bakar Keju',      station: 'rb', price: 12000, ref: 12000, min: 4000, max: 28000, babak: 2 },
+  esCampur:   { name: 'Es Campur',            station: 'ec', price: 10000, ref: 10000, min: 4000, max: 25000, babak: 2 },
 };
 
 // ---------- Resep rahasia (6) ----------
@@ -151,6 +180,13 @@ export const RECIPES = {
   tehTarik:  { name: 'Es Teh Tarik Kos', station: 'bar', price: 6000, ref: 6000, find: 'kode',
                combo: ['esTeh', 'susu'], dish: 'dr:esTeh:susu',
                hint: 'Kode rahasianya ada di luar game. Biasanya muncul tanggal tua.', desc: 'Es teh + susu kental manis, ditarik biar berbusa.', needs: [] },
+  // resep rahasia Babak 2
+  rotiDuo:   { name: 'Roti Bakar Kembar Gajian', station: 'rb', price: 16000, ref: 16000, find: 'coba', babak: 2,
+               combo: ['rotiBakar', 'cokelat', 'keju'], dish: 'rb:ck',
+               hint: 'Roti bakar untuk orang yang tidak bisa memilih topping.', desc: 'Roti bakar cokelat sekaligus keju. Beri topping cokelat, lalu keju.', needs: ['keju'] },
+  esSenja:   { name: 'Es Campur Senja', station: 'ec', price: 13000, ref: 13000, find: 'coba', babak: 2,
+               combo: ['esCampur', 'susu'], dish: 'ec:susu',
+               hint: 'Es campur yang lebih lembut. Kalengnya biasa ada di kopi susu.', desc: 'Es campur + siraman susu kental manis. Pakai tombol Susu setelah sirup.', needs: [] },
 };
 
 // Kode rahasia. Tambah kode baru di sini; type: 'recipe' | 'cash' | 'item'
@@ -160,8 +196,9 @@ export const CODES = {
 };
 
 // Bahan untuk Dapur Coba
-export const LAB_BASES = ['miGoreng', 'miRebus', 'miNyemek', 'bakwan', 'tempe', 'pisang', 'kopiHitam', 'kopiSusu', 'esTeh'];
-export const LAB_EXTRAS = ['telur', 'cabai', 'keju', 'kornet', 'jahe', 'susu', 'aren', 'es'];
+export const LAB_BASES = ['miGoreng', 'miRebus', 'miNyemek', 'bakwan', 'tempe', 'pisang', 'kopiHitam', 'kopiSusu', 'esTeh', 'nasiTelur', 'rotiBakar', 'esCampur'];
+export const LAB_BASES_B2 = ['nasiTelur', 'rotiBakar', 'esCampur'];   // muncul mulai Babak 2
+export const LAB_EXTRAS = ['telur', 'cabai', 'keju', 'kornet', 'jahe', 'susu', 'aren', 'es', 'cokelat'];
 export const LAB_FAILS = [
   'Rasanya kayak tugas kelompok: semua masuk, nggak ada yang nyambung.',
   'Pak RT (kucing) mencium, lalu pergi. Itu jawaban yang jelas.',
@@ -179,6 +216,13 @@ export const RAMP = {
   maxOrders: [2, 2, 3, 3, 4, 4, 4, 5, 5, 6, 6, 6, 6, 6],
   ojekMax:   [1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
 };
+// tempo Babak 2: kios lebih ramai sejak awal
+export const RAMP2 = {
+  arrival:   [0.82, 0.86, 0.9, 0.94, 0.97, 1.0, 1.02, 1.04, 1.06, 1.08, 1.1, 1.12, 1.14, 1.16],
+  patience:  [1.4, 1.35, 1.3, 1.25, 1.2, 1.15, 1.12, 1.1, 1.08, 1.06, 1.05, 1.05, 1.05, 1.05],
+  maxOrders: [3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 6, 6],
+  ojekMax:   [2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3],
+};
 export const rampAt = (arr, day) => arr[Math.min(arr.length - 1, Math.max(0, day - 1))];
 
 // ---------- Kematangan dapur (detik nyata) ----------
@@ -189,10 +233,15 @@ export const COOK = {
   warmLoss: 2.6,                                   // % kehangatan gorengan hilang per detik
   warmLossEtalase: 1.6,
   coldAt: 45,                                      // di bawah ini dianggap dingin
+  teflon:  { cook: 4.5, done: 8.0, burn: 11.5 },   // telur dadar untuk nasi telur
+  grill:   { side: 4.0, late: 6.5, burn: 9.5 },    // roti bakar: tiap sisi; balik sebelum gosong
+  serut:   2.6,                                    // detik menyerut es untuk es campur
 };
 
 // ---------- Kapasitas & upgrade ----------
-export const START_CAP = { pots: 1, bowls: 2, wok: 3, rack: 6, glasses: 2, seats: 3 };
+export const START_CAP = { pots: 1, bowls: 2, wok: 3, rack: 6, glasses: 2, seats: 3, teflon: 1, plates: 2, grill: 2, ec: 2 };
+// kapasitas dapur kios yang mulai dipakai di Babak 2
+export const KIOS_CAP = ['teflon', 'plates', 'grill', 'ec'];
 
 export const UPGRADES = [
   { id: 'panci2',   name: 'Kompor & Panci Kedua', cost: 65000,  desc: 'Rebus dua mi sekaligus.', eff: { pots: 2, bowls: 3 }, day: 1 },
@@ -207,6 +256,13 @@ export const UPGRADES = [
   { id: 'papan',    name: 'Cat Baru & Papan Nama', cost: 120000, desc: 'Warung kelihatan dari ujung gang. Pekerja kantoran mampir.', eff: {}, day: 5 },
   { id: 'speaker',  name: 'Radio Dangdut',        cost: 55000,  desc: 'Pembeli lebih sabar menunggu.', eff: {}, day: 5 },
   { id: 'bangku3',  name: 'Meja Lesehan',         cost: 110000, desc: 'Tempat duduk jadi 6.', eff: { seats: 6 }, day: 7, req: 'bangku' },
+  // ----- upgrade kios (Babak 2) -----
+  { id: 'teflon2',  name: 'Teflon Kedua',          cost: 120000, desc: 'Dua telur dadar sekaligus, piring jadi 3.', eff: { teflon: 2, plates: 3 }, day: 1, babak: 2 },
+  { id: 'sari',     name: 'Rekrut Sari (Barista)',  cost: 60000,  desc: 'Sari membuat minuman & es campur yang dipesan lalu mengantarnya, sepanjang hari. Gaji Rp40.000/hari.', eff: {}, day: 2, babak: 2, wage: 40000 },
+  { id: 'grill3',   name: 'Panggangan Lebar',      cost: 140000, desc: 'Tiga roti dipanggang sekaligus.', eff: { grill: 3 }, day: 2, babak: 2 },
+  { id: 'kulkas',   name: 'Kulkas Minuman',        cost: 200000, desc: 'Es batu tidak meleleh, buah campur awet sehari lebih, mangkuk es campur jadi 3.', eff: { ec: 3 }, day: 3, babak: 2 },
+  { id: 'neon',     name: 'Papan Neon Kios',       cost: 260000, desc: 'Kios terlihat dari jalan raya. Pembeli & pesanan online naik.', eff: {}, day: 4, babak: 2 },
+  { id: 'tvKios',   name: 'TV Nobar',              cost: 180000, desc: 'Malam lebih ramai, apalagi saat ada bola.', eff: {}, day: 5, babak: 2 },
 ];
 
 // ---------- Pelanggan ----------
@@ -220,6 +276,13 @@ export const CUSTOMER_TYPES = {
   kantoran:  { name: 'Orang Kantoran',  w: 0.0, patience: 24, spend: 1.35, prefs: { mi: 1.0, wok: 0.8, bar: 1.5 }, outfit: 'kantoran', needs: 'papan' },
   gamer:     { name: 'Gamer Kos',       w: 0.0, patience: 36, spend: 0.9, prefs: { mi: 1.3, wok: 0.7, bar: 1.4 }, outfit: 'mahasiswa', needs: 'colokan' },
 };
+// selera menu kios (Babak 2). nt = nasi telur, rb = roti bakar, ec = es campur
+export const KIOS_PREFS = {
+  ojol: { nt: 1.5, rb: 0.7, ec: 0.8 }, pelajar: { nt: 0.9, rb: 1.3, ec: 1.5 }, mahasiswa: { nt: 1.2, rb: 1.2, ec: 1.1 },
+  pekerja: { nt: 1.4, rb: 0.8, ec: 0.8 }, ibu: { nt: 0.8, rb: 1.2, ec: 1.3 }, kantoran: { nt: 1.2, rb: 1.3, ec: 1.0 }, gamer: { nt: 1.2, rb: 1.3, ec: 0.9 },
+};
+// tipe yang lebih sering mampir di kios dekat jalan raya
+export const KIOS_TYPE_W = { kantoran: 0.75, pelajar: 1.2 };
 
 // Pelanggan tetap bernama
 export const REGULARS = [
@@ -257,6 +320,18 @@ export const DEMAND = {
   comboStep: 0.05, comboMax: 0.5,
 };
 
+// ---------- Pesaing Babak 2: kafe estetik di seberang jalan ----------
+export const RIVAL = {
+  name: 'Kafe Senja', openDay: 5, promoDay: 9,
+  pull: 0.22,               // porsi pembeli yang menyeberang bila tak ada strategi
+  promoExtra: 0.14,         // tambahan saat Kafe Senja diskon besar
+  cheapCut: 0.7,            // harga di bawah wajar mengurangi tarikan (per selisih rasio)
+  klasik:   { pull: 0.15, fairBonus: 0.05, types: { ojol: 1.3, pekerja: 1.25, pelajar: 1.15, ibu: 1.15 },
+              title: 'Warkop Klasik', desc: 'Tetap warkop sederhana: harga bersahabat, cepat, akrab. Pembeli ojol, pekerja & ibu-ibu makin setia. Paling kuat bila harga tidak di atas wajar.' },
+  kekinian: { pull: 0.1, cost: 150000, refMul: 1.2, menuMul: 1.3, types: { mahasiswa: 1.3, kantoran: 1.35 },
+              title: 'Warkop Kekinian', desc: 'Dekor estetik & menu kios difoto-able (Rp150.000 sekali bayar). Anak kuliahan & kantoran makin banyak, roti bakar & es campur boleh lebih mahal.' },
+};
+
 // ---------- Cuaca ----------
 export const WEATHER = {
   cerah:      { name: 'Cerah',       arrival: 1.0,  bar: { esTeh: 1.2, kopiHitam: 1.0 }, wok: 1.0, mi: 1.0 },
@@ -267,6 +342,7 @@ export const WEATHER = {
 };
 // cuaca per hari (cerita) — sisanya acak
 export const WEATHER_SCRIPT = { 1: 'cerah', 2: 'panas', 4: 'hujanDeras', 6: 'mendung', 11: 'hujan' };
+export const WEATHER_SCRIPT2 = { 1: 'cerah', 3: 'hujan', 6: 'panas', 8: 'mendung', 10: 'hujanDeras' };
 export const WEATHER_RANDOM = [['cerah', 3], ['panas', 2], ['mendung', 2], ['hujan', 2], ['hujanDeras', 0.7]];
 
 // ---------- Acara harian ----------
@@ -277,9 +353,14 @@ export const EVENTS = {
   kerjaBakti:{ name: 'Kerja Bakti RT', desc: 'Warga kerja bakti pagi. Habis itu semua lapar.', arrival: { siang: 2.0 } },
   bola:      { name: 'Nobar Bola', desc: 'Ada pertandingan malam ini. Warga nongkrong sampai larut.', arrival: { malam: 2.2 } },
   kritikus:  { name: 'Tamu Misterius', desc: 'Kabarnya ada pengulas makanan keliling gang hari ini. Layani semua dengan baik!', mystery: true },
+  pindahan:  { name: 'Hari Pertama di Kios', desc: 'Warga penasaran dengan kios baru. Siang lebih ramai dari biasanya.', arrival: { siang: 1.5 } },
+  kafeBuka:  { name: 'Kafe Senja Buka', desc: 'Kafe estetik di seberang jalan resmi buka. Antreannya panjang, sebagian pembeli ikut menyeberang.' },
+  kafePromo: { name: 'Diskon Besar Kafe Senja', desc: 'Kafe Senja diskon 50% seharian. Banyak pembeli tergoda menyeberang. Jaga harga & kecepatan!' },
+  pasarMalam:{ name: 'Pasar Malam Kelurahan', desc: 'Ada pasar malam di lapangan dekat kios. Sore sampai malam ramai sekali.', arrival: { sore: 1.3, malam: 2.0 } },
 };
 // acara terjadwal (cerita). key = hari
 export const EVENT_SCRIPT = { 3: 'kerjaBakti', 6: 'matiLampu', 7: 'razia', 9: 'viral', 12: 'bola', 13: 'kritikus' };
+export const EVENT_SCRIPT2 = { 1: 'pindahan', 3: 'bola', 5: 'kafeBuka', 7: 'matiLampu', 9: 'kafePromo', 11: 'pasarMalam', 12: 'viral', 13: 'kritikus' };
 export const EVENT_RANDOM_CHANCE = 0.25;  // hari tanpa jadwal: peluang acara acak (matiLampu, razia, bola, kerjaBakti)
 
 // ---------- OjekKu ----------
@@ -307,6 +388,13 @@ export const BORONGAN = [
   { id: 'futsal', day: 10, notice: 9, name: 'Rombongan Futsal', from: 'Bang Jefri',
     items: { 'dr:esTeh': 8, 'mi:goreng:t1:c0:k0': 6 }, open: 540, due: 1260, pay: 135000,
     desc: 'Habis futsal jam 9 malam. Butuh 8 es teh dan 6 mi goreng telur.' },
+  // Babak 2
+  { id: 'arisan', babak: 2, day: 6, notice: 5, name: 'Arisan Ibu-Ibu', from: 'Bu Nining',
+    items: { 'rb:coklat': 6, 'ec': 6, 'gr:any': 10 }, open: 600, due: 1080, pay: 240000,
+    desc: 'Arisan jam 6 sore. Butuh 6 roti bakar cokelat, 6 es campur, dan 10 gorengan bebas.' },
+  { id: 'kelurahan', babak: 2, day: 10, notice: 9, name: 'Rapat Kelurahan', from: 'Pak Lurah',
+    items: { 'nt:c0': 8, 'dr:kopiSusu': 6, 'dr:kopiHitam': 4 }, open: 540, due: 1020, pay: 280000,
+    desc: 'Rapat jam 5 sore. Butuh 8 nasi telur dan 10 kopi (6 susu, 4 hitam).' },
 ];
 
 // ---------- Misi harian ----------
@@ -320,7 +408,10 @@ export const MISSIONS = [
   { id: 'ojek5',      text: 'Dapat {n} bintang 5 di OjekKu',    n: [2, 3],   reward: 10000, minDay: 2 },
   { id: 'profit',     text: 'Untung kotor Rp{n} hari ini',      n: [60000, 110000], reward: 10000, money: true },
   { id: 'noWaste',    text: 'Tak ada gorengan gosong',          n: [1, 1],   reward: 7000 },
+  { id: 'serveKios',  text: 'Sajikan {n} menu kios (nasi telur, roti bakar, es campur)', n: [8, 16], reward: 14000, babak: 2 },
 ];
+// pengali misi di Babak 2 (target uang & hadiah lebih besar)
+export const MISSION_MUL = { 1: { n: 1, reward: 1 }, 2: { n: 1.6, money: 2.4, reward: 1.8 } };
 
 // ---------- Teaser akhir hari (bikin penasaran) ----------
 export const TEASERS = {
@@ -339,8 +430,26 @@ export const TEASERS = {
   13: 'Hari terakhir! Kios di ujung gang menunggu keputusanmu.',
 };
 
+export const TEASERS2 = {
+  1: 'Mas Bayu bilang teman-teman ojolnya mau mampir besok.',
+  2: 'Ada nobar bola besok malam. Siapkan kopi dan nasi telur.',
+  3: 'Bangunan kosong di seberang jalan dicat ulang. Papannya bertuliskan "Segera Buka".',
+  4: 'Besok kafe di seberang buka. Pikirkan cara menghadapi mereka.',
+  5: 'Bu Nining pesan untuk arisan besok. Siapkan roti dan buah.',
+  6: 'Kabel di gang ditarik-tarik petugas. Besok malam bisa mati lampu.',
+  7: 'Kafe Senja menyebar brosur diskon 50% untuk besok.',
+  8: 'Pak Lurah menitip pesan: konsumsi rapat kelurahan lusa.',
+  9: 'Pak Lurah memastikan pesanan konsumsi rapat besok.',
+  10: 'Spanduk pasar malam dipasang di lapangan. Besok malam ramai!',
+  11: 'Ulasan warkopmu ramai dibagikan. Besok pesanan online bisa membanjir.',
+  12: 'Kabarnya pengulas makanan yang dulu datang lagi besok.',
+  13: 'Hari terakhir Babak 2. Mimpi warkop 24 jam tinggal selangkah.',
+};
+
 // ---------- Gelar untuk kartu bagikan ----------
 export const TITLES = [
+  { min: 2200000, name: 'Juragan Warkop 24 Jam' },
+  { min: 1600000, name: 'Bos Kios Depan Gang' },
   { min: 1000000, name: 'Juragan Kios Gang' },
   { min: 700000,  name: 'Raja Teras Kos' },
   { min: 450000,  name: 'Pejuang Tanggal Tua' },

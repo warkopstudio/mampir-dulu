@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.3.0 — 22 Desember 2026
+- **Layar tamat Babak 1:** adegan serah kunci kios oleh pemilik kios, statistik perjalanan (lama hari, total untung, pembeli, resep, bintang, combo, langganan), lalu lanjut ke Babak 2.
+- **Babak 2 · Kios Depan Gang (14 hari):** kios di mulut gang menghadap jalan raya yang lebih ramai (ruko, mobil & motor), papan nama kios, 4 kursi konter + 2 meja bundar (8 kursi). Saldo di atas biaya sewa kios Rp1.000.000 dibawa, ditambah amplop selamatan Rp100.000. Resep, langganan, upgrade, keramaian & rating ikut pindah. Target Rp2.200.000 untuk membuka warkop 24 jam (Babak 3 ditampilkan "segera").
+- **Dapur kios baru:** Nasi Telur (telur dadar di teflon → angkat ke piring → sambal bila pedas), Roti Bakar (panggang → balik sebelum gosong → topping cokelat/keju), Es Campur (serut es → sirup). Gambar, tiket langkah, peringatan salah saji, dan bahan pasar baru (nasi, roti, cokelat, buah, sirup; keju kini dijual bebas).
+- **2 resep rahasia baru:** Roti Bakar Kembar Gajian & Es Campur Senja (Dapur Coba).
+- **Pegawai kedua:** Sari si barista (membuat & mengantar minuman dan es campur sepanjang hari). Ucup kini juga membantu di dapur kios.
+- **Pesaing Kafe Senja:** buka di seberang jalan hari 5 dan menarik sebagian pembeli; pilih strategi Warkop Klasik (harga bersahabat, ojol & pekerja makin setia) atau Warkop Kekinian (dekor Rp150.000, kuliahan & kantoran naik, menu kios boleh lebih mahal). Hari 9 Kafe Senja diskon besar.
+- **Acara & borongan Babak 2:** hari pertama di kios, nobar, mati lampu, pasar malam, viral, tamu misterius; borongan Arisan Ibu-Ibu & Rapat Kelurahan. Upgrade kios: teflon kedua, panggangan lebar, kulkas, papan neon, TV nobar.
+- **Bintang 1-3 per hari:** untung capai target harian, tak ada pembeli kabur, semua misi beres. Rekor pribadi (untung harian & pembeli terbanyak) diumumkan di ringkasan.
+- **Catatan Hari & ulang hari:** ulangi hari yang sudah lewat untuk memperbaiki bintang tanpa mengubah saldo permainan utama.
+- **Mode Bebas:** lanjut berjualan tanpa batas hari setelah menamatkan babak, dengan simpanan sendiri.
+- Kalender kini berjalan lintas bulan; tips dapur kios di hari pertama Babak 2 muncul satu per satu.
+
 ## v1.2.1 — 22 Desember 2026
 - **Suara menggoreng halus:** desis wajan dibuat ulang dari letupan minyak kecil yang dihaluskan, bukan derau putih kasar; letupan acak yang membuat suara pecah dihapus. Tetap jernih walau 4 wajan, 3 panci, dan hujan deras berbunyi bersamaan (diuji tanpa clipping).
 - Efek keras lain (jatuh, buang, kardus, tiriskan, petir, halaman) dilunakkan; batas akhir (limiter) disetel ulang.
