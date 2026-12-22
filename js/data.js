@@ -6,14 +6,14 @@
 //  (lihat README bagian "Sumber harga").
 // ============================================================
 
-export const VERSION = '1.4.1';
+export const VERSION = '1.4.2';
 
 // ============================================================
 //  PENGATURAN UNTUK PEMILIK GAME — isi di sini
 // ============================================================
 export const CONFIG = {
   // ID pengukuran Google Analytics 4 (berawalan G-). Kosong = pencatatan mati.
-  gaId: '',
+  gaId: 'G-DP83X2XSVW',
   // Tautan Google Form untuk tombol "Kasih Masukan". Kosong = tombol disembunyikan.
   feedbackUrl: '',
   // Akun promosi (menu Ikuti Kami, TV di warung, baris akhir hari)

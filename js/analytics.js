@@ -8,6 +8,8 @@ let on = false;
 export function initAnalytics() {
   const id = (CONFIG.gaId || '').trim();
   if (!/^G-[A-Z0-9]+$/i.test(id)) return;
+  // jangan catat uji lokal / mode debug supaya data pemain asli bersih
+  if (/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname) || /[?&]debug/.test(location.search) || location.protocol === 'file:') return;
   on = true;
   window.dataLayer = window.dataLayer || [];
   window.gtag = function () { window.dataLayer.push(arguments); };

@@ -277,7 +277,7 @@ class App {
     const ev = this.s.event && D.EVENTS[this.s.event];
     this.ui.toast(`☀️ Warung buka! Hari ${this.s.day} · ${G.dateLabel(this.s.day)}${ev ? ' · ' + ev.name : ''}`, 'good', 2.6);
     if (this.s.day === 1) this.tutorialStart();
-    track('day_start', { day: this.s.day });
+    track('day_start', { day: this.s.day, babak: this.s.babak || 1, mode: this.s.mode || 'utama' });
     this.save();
   }
   nextDay() {
@@ -403,7 +403,7 @@ class App {
         case 'egg': this.audio.play('fanfare'); this.vib([20, 40, 20]); this.ui.toast(`🐈 Pak RT terbangun dan berbisik: <b>${e.code}</b><br><small>Ketik di ⚙ Kelola → Resep → kotak kode.</small>`, 'good', 6); track('easter_egg_found', { code: e.code, first: !!e.first, day: s.day }); break;
         case 'cat': this.ui.toast('🐈 Pak RT si kucing oranye mampir. Kasih gorengan?', '', 3); this.audio.play('meow'); break;
         case 'closing': this.ui.toast('🌙 Jam 10 malam. Layani yang tersisa, lalu tutup.', '', 3); break;
-        case 'dayEnd': { if (this.slot === 'tantangan') this.finishChallenge(); this.save(); setTimeout(() => this.ui.showSummary(), 600); this.audio.play('bell'); const L = s.lastSummary; track('day_complete', { day: L.day, saldo: Math.round(L.saldo), profit: L.profit, served: L.served, angry: L.angry }); break; }
+        case 'dayEnd': { if (this.slot === 'tantangan') this.finishChallenge(); this.save(); setTimeout(() => this.ui.showSummary(), 600); this.audio.play('bell'); const L = s.lastSummary; track('day_complete', { day: L.day, babak: s.babak || 1, mode: s.mode || 'utama', stars: L.stars, saldo: Math.round(L.saldo), profit: L.profit, served: L.served, angry: L.angry }); break; }
         case 'guideEnd': track(e.skipped ? 'tutorial_skip' : 'tutorial_complete', {}); if (!e.skipped) this.ui.toast('🎉 Mantap! Kamu sudah bisa. Sekarang warung dibuka penuh, pembeli mulai berdatangan.', 'good', 4); break;
         case 'arrive': this.audio.play('arrive'); break;
         case 'ojekOffer': this.vib(30); break;

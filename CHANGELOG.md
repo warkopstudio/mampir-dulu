@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.4.2 — 22 Desember 2026
+- **Google Analytics 4 aktif** (ID G-DP83X2XSVW, properti khusus Mampir Dulu!). Yang dicatat: pemain mulai, hari dimulai/selesai (hari yang dicapai), titik berhenti saat aplikasi ditutup, tutorial, Babak 1/2 tamat, pemain kembali di hari lain, plus event v1.4.0 (nama warkop, tantangan harian, kartu bagikan, tautan teman, rahasia Pak RT, Mode Rekam). Uji lokal dan mode debug tidak ikut tercatat.
+
 ## v1.4.1 — 22 Desember 2026
 - **Menu utama lebih lega:** gambar warkop senja tampil penuh di atas tombol (ikut membesar di layar lebar). Hanya 2 tombol besar: Lanjutkan/Mulai dan Tantangan Harian. Menu lain jadi baris ikon bulat berlabel di bawah (Bebas dan Catatan muncul bila sudah terbuka).
 - **Mulai Baru** pindah ke Pengaturan, dengan konfirmasi agar progres tidak terhapus tanpa sengaja.
