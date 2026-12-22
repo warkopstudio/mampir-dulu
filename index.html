@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Mampir Dulu! — Simulator Warkop</title>
+<meta name="description" content="Mampir Dulu! Kelola warkop di teras kos: rebus mi, goreng bakwan, seduh kopi. Kumpulkan Rp1.000.000 dalam 14 hari untuk sewa kios di ujung gang.">
+<meta name="theme-color" content="#e2553a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mampir Dulu!">
+<meta property="og:title" content="Mampir Dulu! — Simulator Warkop">
+<meta property="og:description" content="Dari teras kos ke kios di ujung gang. Bisa nggak kamu kumpulkan sejuta dalam 14 hari?">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+  <div id="hud" class="hidden">
+    <div class="hud-row">
+      <div class="hud-day"><b id="hDay">Hari 1</b><span id="hDate">24 Des</span></div>
+      <div class="hud-clock"><span id="hClock">06.00</span><small id="hPhase">Ramai Pagi</small></div>
+      <div class="hud-money" id="hMoney"><i class="coin"></i><b id="hSaldo">Rp100.000</b><div class="goalbar"><span id="hGoal"></span></div></div>
+    </div>
+    <div class="hud-row small">
+      <span class="chip" id="hWeather">☀️ Cerah</span>
+      <span class="chip" id="hPop" title="Keramaian">🔥 22</span>
+      <span class="chip ojek" id="hRating">★ 4.2</span>
+      <button class="chip btn" id="bMisi">🎯 Misi <b id="hMisi">0/3</b></button>
+      <button class="chip btn" id="bKelola">⚙ Kelola</button>
+    </div>
+    <div id="ojekStack"></div>
+  </div>
+  <div id="toasts"></div>
+  <div id="overlay" class="hidden"></div>
+</div>
+<noscript>Game ini butuh JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

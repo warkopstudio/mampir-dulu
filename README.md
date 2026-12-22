@@ -1,1 +1,63 @@
-# mampir-dulu
+# Mampir Dulu! — Simulator Warkop (v1.0.0, versi uji)
+
+Game simulator warkop 2D untuk HP (web, bisa dipasang sebagai aplikasi/PWA). Kamu anak kos yang membuka warkop kecil di teras. Rebus mi, goreng bakwan, seduh kopi, layani pembeli, belanja di pasar subuh, dan kumpulkan **Rp1.000.000 dalam 14 hari** untuk menyewa kios di ujung gang.
+
+Situs statis murni: tidak perlu build, tidak perlu server. Cukup GitHub Pages.
+
+## Cara main singkat
+- **Dapur Mi:** ketuk *Mi Gurih*, tunggu lingkaran hijau, ketuk panci, pilih goreng / rebus / nyemek. Telur dimasukkan saat merebus, cabai ditambahkan ke mangkuk.
+- **Wajan Gorengan:** ketuk adonan, angkat saat berkilau. Terlambat = gosong. Di rak, gorengan pelan-pelan dingin.
+- **Bar:** ketuk jenis minuman, tunggu dituang, lalu ketuk gelasnya.
+- Ketuk makanan jadi untuk menyajikan ke pembeli yang memesan paling dulu. **Tekan lama** untuk membuang.
+- **⚙ Kelola** (waktu berhenti): harga jual, upgrade, buku resep & Dapur Coba, kode rahasia, buku utang, titip beli darurat, pengaturan suara.
+
+## Struktur file
+| File | Isi |
+|---|---|
+| `index.html`, `css/style.css` | Halaman & tampilan antarmuka |
+| `js/data.js` | **Semua angka & teks yang bisa diubah**: harga bahan, harga menu, upgrade, resep, kode rahasia, acara, misi, cuaca, OjekKu, borongan |
+| `js/game.js` | Logika permainan (tanpa gambar, bisa diuji di Node) |
+| `js/render.js`, `js/art.js` | Semua gambar (digambar dengan kode) |
+| `js/audio.js` | Semua suara & musik (Web Audio) |
+| `js/ui.js`, `js/main.js` | Layar pasar, kelola, ringkasan, simpan otomatis |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Mode offline & ikon aplikasi |
+| `tools/` | Alat uji (simulasi 14 hari, halaman pratinjau gambar) |
+
+## Menambah kode rahasia
+Buka `js/data.js`, cari `export const CODES`, lalu tambah baris, misalnya:
+```js
+GAJIANLAGI: { type: 'cash', amount: 20000, msg: 'Bonus Rp20.000 masuk!' },
+```
+Jenis kode: `recipe` (buka resep, `id` = nama resep), `cash` (`amount`), `item` (`item` + `q`). Kode contoh bawaan: `MAMPIRDULU` (Kopi Susu Aren Teras) dan `TANGGALTUA` (Es Teh Tarik Kos).
+
+## Menyalakan GitHub Pages
+1. Buka repo di GitHub → **Settings** → **Pages**.
+2. Di **Build and deployment** → **Source** pilih **Deploy from a branch**.
+3. Branch: **main**, folder: **/ (root)** → **Save**.
+4. Tunggu 1–2 menit. Alamatnya: `https://warkopstudio.github.io/mampir-dulu/`.
+
+## Memakai subdomain sendiri (littlefindsbylia.my.id)
+Contoh subdomain: `warkop.littlefindsbylia.my.id` (nama bebas).
+1. Di pengelola DNS domain, tambah record:
+   - Type: **CNAME**
+   - Name/Host: **warkop** (bagian depan subdomain)
+   - Value/Target: **warkopstudio.github.io**
+2. Di GitHub → **Settings** → **Pages** → **Custom domain**, isi `warkop.littlefindsbylia.my.id` → **Save**. GitHub akan membuat file `CNAME` sendiri.
+3. Setelah tanda centang hijau muncul (bisa beberapa menit sampai beberapa jam), centang **Enforce HTTPS**.
+
+## Sumber harga (dicek 22 Des 2026)
+- Harga pangan nasional 12 Des 2026: telur ayam ras ±Rp32.650/kg, cabai rawit merah ±Rp80.700/kg, minyak goreng curah ±Rp18.800/liter, gula pasir ±Rp18.150–19.800/kg (MerahPutih, rangkuman data harga pangan).
+- Harga warmindo: mi instan ±Rp8.000, mi rebus telur + es teh ±Rp13.000, es teh ±Rp3.000 (Terminal Mojok, Agustus 2026).
+- Gorengan di pedagang kaki lima umumnya Rp1.500–Rp2.500 per biji; LPG 3 kg di pengecer ±Rp22.000.
+Semua harga bisa diubah di `js/data.js`.
+
+## Uji keseimbangan
+```bash
+node tools/sim.mjs 10 biasa   # 10 permainan 14 hari dengan pemain otomatis
+node tools/sim.mjs 10 santai
+node tools/sim.mjs 10 jago
+```
+Hasil v1.0.0: pemain otomatis "biasa" menang di hari 9–11, "santai" menang sekitar 4 dari 10 kali di hari 13–14 (sisanya gagal tipis, Rp800 ribu–Rp1 juta). Pemain manusia biasanya di antara keduanya.
+
+## Lisensi aset
+Lihat `LICENSE-ASET.md`. Semua gambar, suara, dan musik dibuat dengan kode di repo ini.

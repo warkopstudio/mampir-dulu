@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><body style="margin:0;background:#c9b79c">
+<canvas id="c" width="1200" height="900"></canvas>
+<script type="module">
+import { drawPerson, drawCat, drawDish, resolveLook } from '../js/art.js';
+const c = document.getElementById('c'), x = c.getContext('2d');
+let seed = 5; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const outfits = ['ojol','pelajar','mahasiswa','pekerja','ibu','kantoran'];
+const hairsF = ['kerudung','panjang','kuncir','bob','ikal'], hairsM = ['pendek','cepak','jabrik','belah','botak','ikal','topi'];
+for (let i = 0; i < 16; i++) {
+  const female = r() < .5;
+  const L = { seed: (r()*1e9)|0, outfit: outfits[i%6], female, skin: (r()*6)|0, face: (r()*3)|0, hair: female ? hairsF[(r()*5)|0] : hairsM[(r()*7)|0], hairCol: (r()*4)|0, kerudungCol: (r()*8)|0, clothCol: (r()*8)|0, glasses: r()<.25, beard: !female && r()<.2, mustache: !female && r()<.3, helmet: i%6===0 && r()<.5 };
+  const moods = ['neutral','happy','impatient','angry'];
+  drawPerson(x, L, 70 + (i%8)*145, 200 + Math.floor(i/8)*220, 1.6, { pose: 'sit', t: i*0.7, mood: moods[i%4] });
+}
+const ktt = ['dodo','tata','butagih','pakirit'];
+ktt.forEach((k, i) => drawPerson(x, resolveLook({ ktt: k, look: { seed: 3 } }), 80 + i*150, 760, 1.6, { pose: 'stand', t: 1, mood: 'happy' }));
+drawPerson(x, resolveLook({ mystery: true, look: { seed: 9, skin: 2, female: false } }), 700, 760, 1.6, { pose: 'walk', t: 0.3 });
+drawCat(x, 860, 820, 1.4, 1, false);
+['mi:goreng:t1:c1:k0','mi:rebus:t0:c0:k0','mi:nyemek:t1:c2:k0','gr:bakwan','gr:tempe','gr:pisang','dr:kopiHitam','dr:kopiSusu','dr:esTeh','dr:esTeh:susu'].forEach((k, i) => drawDish(x, k, 960 + (i%3)*80, 560 + Math.floor(i/3)*80, 1.6, { steam: true, t: 0.5 }));
+document.title = 'done';
+</script></body></html>
