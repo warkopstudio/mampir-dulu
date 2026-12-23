@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.5.1 — 23 Desember 2026
+- Hadiah silang baru tampil setelah Bertahan Sampai Gajian versi 1.5 tayang, supaya pemain tidak mendapat kode yang belum dikenal.
+
 ## v1.5.0 — 23 Desember 2026
 - **Kode Short berlaku di dua game:** kode dari Short Kos Tanggal Tua yang dipakai di Bertahan Sampai Gajian sekarang juga berlaku di sini. Tokohnya datang sebagai tamu warung dengan ucapannya sendiri, modal kecil saat kode dipakai, dan tip pada kunjungan pertama. Daftar kode baru diambil dari internet dan disimpan, jadi tetap jalan saat offline. Tidak berlaku di Tantangan Harian.
 - **Hadiah silang:** menamatkan babak memberi kode untuk Bertahan Sampai Gajian, dan sebaliknya.

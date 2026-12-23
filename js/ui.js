@@ -4,7 +4,7 @@
 import * as G from './game.js';
 import * as D from './data.js';
 import { track } from './analytics.js';
-import { segarkanKode } from './kode-bersama.js';
+import { segarkanKode, STATUS as KODE_STATUS } from './kode-bersama.js';
 import { iconURL, resolveLook, drawDish, drawIngredient, drawBowl, drawGlass, drawGorengan, drawCat, rr, drawPerson } from './art.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -643,7 +643,7 @@ export class UI {
     el.querySelector('[data-a="again"]').onclick = () => { if (!confirm('Mulai dari Babak 1? Progres permainan utama akan hilang (Mode Bebas tetap ada).')) return; this.app.newGame(); this.showIntro(); };
   }
   // hadiah silang: kode untuk game Kos Tanggal Tua, didapat setelah menamatkan babak
-  silangBox() { const K = D.KODE_SILANG; return `<div class="box gift"><b>🎁 Hadiah untuk game satunya</b><p>Kode <b class="kode-silang">${K.kode}</b> membuka Kartu Emas di game <b>${K.game}</b>, gratis juga.</p><div class="row" style="gap:8px"><button class="sbtn teal" data-a="silangSalin">Salin kode</button><a class="sbtn" data-a="silangBuka" href="${K.url}" target="_blank" rel="noopener">Main ▶</a></div></div>`; }
+  silangBox() { if (!KODE_STATUS.siap) return ''; const K = D.KODE_SILANG; return `<div class="box gift"><b>🎁 Hadiah untuk game satunya</b><p>Kode <b class="kode-silang">${K.kode}</b> membuka Kartu Emas di game <b>${K.game}</b>, gratis juga.</p><div class="row" style="gap:8px"><button class="sbtn teal" data-a="silangSalin">Salin kode</button><a class="sbtn" data-a="silangBuka" href="${K.url}" target="_blank" rel="noopener">Main ▶</a></div></div>`; }
   bindSilang(el) {
     const b = el.querySelector('[data-a="silangSalin"]'), a = el.querySelector('[data-a="silangBuka"]'); if (!b) return;
     b.onclick = () => { const k = D.KODE_SILANG.kode; const ok = () => { b.textContent = '✓ Tersalin'; }; try { navigator.clipboard.writeText(k).then(ok, () => { b.textContent = k; }); } catch (e) { b.textContent = k; } track('cross_code_copy', { code: k }); };
