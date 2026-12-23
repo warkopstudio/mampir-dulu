@@ -46,7 +46,7 @@ export function act(s, sk) {
     if (wk) { G.addKornet(s); return; }
   }
   for (const g of k.glasses) if (g && !g.addon) {
-    for (const [ad, base] of [['jahe', 'kopiHitam'], ['aren', 'kopiSusu'], ['susu', 'esTeh']]) if (g.base === base && nk(`dr:${base}:${ad}`) > k.glasses.filter(x => x && x.addon === ad).length) { G.addDrinkAddon(s, ad); return; }
+    for (const [ad, base] of [['jahe', 'kopiHitam'], ['jahe', 'kopiSusu'], ['aren', 'kopiSusu'], ['susu', 'esTeh']]) if (g.base === base && nk(`dr:${base}:${ad}`) > k.glasses.filter(x => x && x.addon === ad && x.base === base).length) { G.addDrinkAddon(s, ad); return; }
   }
   // buang mangkuk tak terpakai
   for (let i = 0; i < k.bowls.length; i++) { const b = k.bowls[i]; if (b && !nk(G.miKey(b.style, b.telur, b.cabai, b.kornet)) && s.clock - b.born > 15) { G.trashBowl(s, i); return; } }
@@ -73,13 +73,14 @@ export function act(s, sk) {
 
 // dapur kios (Babak 2)
 function kios(s, k, n, nk) {
-  for (let i = 0; i < k.plates.length; i++) { const p = k.plates[i]; if (p && nk(G.ntKey(p.cabai))) { if (G.servePlate(s, i).ok) return true; } }
+  for (let i = 0; i < k.plates.length; i++) { const p = k.plates[i]; if (p && nk(G.ntKey(p.cabai, p.kornet))) { if (G.servePlate(s, i).ok) return true; } }
   for (let i = 0; i < k.grill.length; i++) { const r = k.grill[i]; if (r && r.top && G.rotiState(r) === 'matang' && nk(G.rbKey(r.top))) { if (G.serveRoti(s, i).ok) return true; } }
   for (let i = 0; i < k.ec.length; i++) { const e = k.ec[i]; if (e && e.sirup && nk(G.ecKey(e))) { if (G.serveEc(s, i).ok) return true; } }
   for (let i = 0; i < k.teflon.length; i++) { const st = G.teflonState(k.teflon[i]); if (st === 'gosong') { G.trashTeflon(s, i); return true; } if ((st === 'pas' || st === 'coklat') && G.liftTeflon(s, i).ok) return true; }
   for (let i = 0; i < k.grill.length; i++) { const st = G.rotiState(k.grill[i]); if (st === 'gosong') { G.trashRoti(s, i); return true; } if (st === 'balik') { G.flipRoti(s, i); return true; } }
+  if (nk('nt:c0:k1') > k.plates.filter(p => p && p.kornet).length && k.plates.some(p => p && !p.cabai && !p.kornet) && G.addKornetNasi(s).ok) return true;
   const plWant1 = nk('nt:c1'), plHave1 = k.plates.filter(p => p && p.cabai).length;
-  if (plWant1 > plHave1 && k.plates.some(p => p && !p.cabai) && G.addSambal(s).ok) return true;
+  if (plWant1 > plHave1 && k.plates.some(p => p && !p.cabai && !p.kornet) && G.addSambal(s).ok) return true;
   for (const r of k.grill) if (r && G.rotiState(r) === 'matang' && !r.top) {
     const wc = nk('rb:coklat') + nk('rb:ck') - k.grill.filter(x => x && (x.top === 'coklat' || x.top === 'ck')).length;
     const top = wc > 0 ? 'coklat' : 'keju';
@@ -89,9 +90,9 @@ function kios(s, k, n, nk) {
   if (k.ec.some(e => e && !e.sirup && e.t >= D.COOK.serut) && G.addSirup(s).ok) return true;
   if (nk('ec:susu') > k.ec.filter(e => e && e.susu).length && k.ec.some(e => e && e.sirup && !e.susu) && G.addSusuEc(s).ok) return true;
   // buang yang tak terpakai lama
-  for (let i = 0; i < k.plates.length; i++) { const p = k.plates[i]; if (p && !nk(G.ntKey(p.cabai)) && s.clock - p.born > 18) { G.trashPlate(s, i); return true; } }
+  for (let i = 0; i < k.plates.length; i++) { const p = k.plates[i]; if (p && !nk(G.ntKey(p.cabai, p.kornet)) && s.clock - p.born > 18) { G.trashPlate(s, i); return true; } }
   // mulai
-  const ntWant = nk('nt:c0') + nk('nt:c1'), ntHave = k.teflon.filter(Boolean).length + k.plates.filter(Boolean).length;
+  const ntWant = nk('nt:c0') + nk('nt:c1') + nk('nt:c0:k1'), ntHave = k.teflon.filter(Boolean).length + k.plates.filter(Boolean).length;
   if (ntWant > ntHave && G.startNasiTelur(s).ok) return true;
   const rbWant = nk('rb:coklat') + nk('rb:keju') + nk('rb:ck'), rbHave = k.grill.filter(Boolean).length;
   if (rbWant > rbHave && G.startRoti(s).ok) return true;
@@ -103,7 +104,9 @@ function kios(s, k, n, nk) {
 export function morning(s, sk) {
   // belanja
   const scale = (0.7 + s.pop / 60) * sk.buyMul * (G.isTanggalTua(s.day) ? 1 : 1.25);
-  const target = s.babak >= 2
+  const target = s.babak >= 3
+    ? { mi: 26, telur: 34, cabai: 18, tepung: 16, tempe: 12, pisang: 10, minyak: 50, kopi: 34, susu: 18, teh: 18, es: 22, gas: 190, nasi: 22, roti: 14, cokelat: 12, keju: 9, buah: 9, sirup: 9, kornet: s.recipes.nasiKornet ? 7 : 1, jahe: s.recipes.kopiJahe || s.recipes.kopiSubuh ? 10 : 1 }
+    : s.babak >= 2
     ? { mi: 18, telur: 22, cabai: 14, tepung: 14, tempe: 10, pisang: 8, minyak: 40, kopi: 18, susu: 10, teh: 16, es: 20, gas: 130, nasi: 14, roti: 12, cokelat: 10, keju: 8, buah: 10, sirup: 10 }
     : { mi: 22, telur: 14, cabai: 12, tepung: 16, tempe: 12, pisang: 10, minyak: 40, kopi: 16, susu: 8, teh: 16, es: 14, gas: 110 };
   for (const k in target) {
@@ -112,14 +115,17 @@ export function morning(s, sk) {
   }
   if (s.market.rare && s.saldo > 60000) G.buy(s, s.market.rare.k, 1);
   if (s.rival && s.rival.open && !s.rival.choice) G.chooseRival(s, sk.rival || 'klasik');
+  if (s.babak >= 3 && sk.upgrades >= 1) G.jadwalOtomatis(s);
   // upgrade
   if (Math.random() < sk.upgrades) {
     const u = G.nextUpgrade(s);
-    const pri = s.babak >= 2
+    const pri = s.babak >= 3
+      ? ['jali', 'panci2', 'termos', 'sari', 'helper', 'teflon2', 'mesinKopi', 'cctv', 'grill3', 'wajan', 'proyektor', 'genset', 'kulkas', 'neon', 'speaker', 'tvKios', 'etalase', 'colokan', 'terpal', 'papan']
+      : s.babak >= 2
       ? ['panci2', 'termos', 'teflon2', 'sari', 'grill3', 'wajan', 'kulkas', 'neon', 'helper', 'speaker', 'tvKios', 'etalase', 'terpal', 'papan', 'colokan']
       : ['panci2', 'termos', 'wajan', 'bangku', 'etalase', 'speaker', 'terpal', 'helper', 'papan', 'colokan', 'cooler', 'bangku3'];
     const want = pri.find(id => !s.upgrades[id] && G.upgradeOpen(s, D.UPGRADES.find(x => x.id === id)));
-    const keep = s.babak >= 2 ? 250000 : 110000;
+    const keep = s.babak >= 3 ? 330000 : s.babak >= 2 ? 250000 : 110000;
     if (want) { const up = D.UPGRADES.find(x => x.id === want); if (s.saldo - up.cost > keep && s.day < 13) G.buyUpgrade(s, want); }
   }
   // lab

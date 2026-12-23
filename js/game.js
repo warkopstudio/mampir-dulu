@@ -33,12 +33,12 @@ export function parseKey(k) {
   const p = k.split(':');
   if (p[0] === 'mi') return { st: 'mi', style: p[1], telur: p[2] === 't1', cabai: +p[3].slice(1), kornet: p[4] === 'k1' };
   if (p[0] === 'gr') return { st: 'wok', type: p[1] };
-  if (p[0] === 'nt') return { st: 'nt', cabai: +(p[1] || 'c0').slice(1) };
+  if (p[0] === 'nt') return { st: 'nt', cabai: +(p[1] || 'c0').slice(1), kornet: p[2] === 'k1' };
   if (p[0] === 'rb') return { st: 'rb', top: p[1] || null };
   if (p[0] === 'ec') return { st: 'ec', susu: p[1] === 'susu' };
   return { st: 'bar', base: p[1], addon: p[2] || null };
 }
-export const ntKey = (cabai) => `nt:c${cabai ? 1 : 0}`;
+export const ntKey = (cabai, kornet) => `nt:c${cabai ? 1 : 0}${kornet ? ':k1' : ''}`;
 export const rbKey = (top) => `rb:${top || 'polos'}`;
 export const ecKey = (e) => e.susu ? 'ec:susu' : 'ec';
 export function recipeOfKey(k) {
@@ -57,7 +57,7 @@ export function dishName(k) {
     return n;
   }
   if (d.st === 'wok') return { bakwan: 'Bakwan', tempe: 'Tempe Goreng', pisang: 'Pisang Goreng', bakwanKeju: 'Bakwan Keju', any: 'Gorengan' }[d.type];
-  if (d.st === 'nt') return d.cabai ? 'Nasi Telur + Sambal' : 'Nasi Telur';
+  if (d.st === 'nt') return 'Nasi Telur' + (d.kornet ? ' + Kornet' : '') + (d.cabai ? ' + Sambal' : '');
   if (d.st === 'rb') return { coklat: 'Roti Bakar Cokelat', keju: 'Roti Bakar Keju', polos: 'Roti Bakar (belum bertopping)' }[d.top] || 'Roti Bakar';
   if (d.st === 'ec') return 'Es Campur';
   const b = { kopiHitam: 'Kopi Hitam', kopiSusu: 'Kopi Susu', esTeh: 'Es Teh' }[d.base];
@@ -99,7 +99,16 @@ let CUR = 1; // babak yang sedang aktif (untuk kalender & target)
 export function bab(s) { if (s) CUR = s.babak || 1; return D.BABAKS[CUR]; }
 export function syncBabak(s) { CUR = (s && s.babak) || 1; }
 export function goal(s) { const B = bab(s); return { target: B.target, days: s && s.mode === 'bebas' ? Infinity : B.days, name: B.name }; }
-export function ramp(s, key) { return D.rampAt(((s.babak || 1) >= 2 ? D.RAMP2 : D.RAMP)[key], s.day); }
+export function ramp(s, key) { return D.rampAt(D.perBabak(D.SCRIPTS, s.babak).ramp[key], s.day); }
+// ---------- Jam buka ----------
+export const is24 = (s) => (s.babak || 1) >= 3;                       // Babak 3: buka sampai jam 5 pagi
+export const phasesOf = (s) => is24(s) ? D.PHASES3 : D.PHASES;
+export const closeMinute = (s) => { const P = phasesOf(s); return P[P.length - 1].to; };
+export const isMalam = (ph) => !!ph && (ph.id === 'malam' || D.isLarut(ph.id));
+// listrik padam (tidak berlaku bila genset Babak 3 sudah dibeli)
+export const padam = (s) => s.event === 'matiLampu' && !(is24(s) && s.upgrades.genset);
+// bahan langka yang sudah dijual tetap di babak ini
+export function bahanTetap(s, k) { const b = s.babak || 1; return !D.INGREDIENTS[k].rare || (k === 'keju' && b >= 2) || ((k === 'kornet' || k === 'jahe') && b >= 3) || (k === 'aren' && !!s.recipes.kopiAren); }
 
 // ---------- Kalender ----------
 const MONTH_LEN = { 1: 31, 2: 28, 3: 31, 4: 30, 5: 31, 6: 30, 7: 31, 8: 31, 9: 30, 10: 31, 11: 30, 12: 31 };
@@ -189,17 +198,17 @@ export function has(s, k, q = 1) { return (s.inv[k] || 0) >= q - 1e-9; }
 // ---------- Pagi: pasar, cuaca, acara ----------
 function setupMorning(s) {
   const day = s.day; bab(s);
-  const b2 = s.babak >= 2;
+  const b2 = s.babak >= 2, SC = D.perBabak(D.SCRIPTS, s.babak);
   // cuaca
-  s.weather = (b2 ? D.WEATHER_SCRIPT2 : D.WEATHER_SCRIPT)[day] || wpick(s, D.WEATHER_RANDOM);
+  s.weather = SC.weather[day] || wpick(s, D.WEATHER_RANDOM);
   // acara
-  s.event = (b2 ? D.EVENT_SCRIPT2 : D.EVENT_SCRIPT)[day] || null;
-  if (!s.event && day > 2 && rng(s) < D.EVENT_RANDOM_CHANCE) s.event = pick(s, b2 ? ['matiLampu', 'bola', 'kerjaBakti', 'pasarMalam'] : ['matiLampu', 'razia', 'bola', 'kerjaBakti']);
+  s.event = SC.event[day] || null;
+  if (!s.event && day > 2 && rng(s) < D.EVENT_RANDOM_CHANCE) s.event = pick(s, D.perBabak(D.EVENT_POOL, s.babak));
   if (s.event === 'viral' && s.rating.avg < 3.6) s.event = 'bola';
   // pesaing
   if (b2) {
     s.rival ||= { open: false, choice: null };
-    if (day >= D.RIVAL.openDay) s.rival.open = true;
+    if (day >= D.RIVAL.openDay || is24(s)) s.rival.open = true;
     if (s.mode === 'bebas' && s.rival.open && !s.event && rng(s) < 0.12) s.event = 'kafePromo';
   }
   if ((s.event === 'kafeBuka' || s.event === 'kafePromo') && !b2) s.event = null;
@@ -264,16 +273,15 @@ export function marketPrice(s, k) {
 export function canBuy(s, k) {
   const ing = D.INGREDIENTS[k];
   if (ing.babak && (s.babak || 1) < ing.babak) return false;
-  if (k === 'keju' && (s.babak || 1) >= 2) return true;
-  if (!ing.rare) return true;
-  if (k === 'aren') return !!s.recipes.kopiAren;
+  if (bahanTetap(s, k)) return true;
+  if (k === 'aren') return false;
   const r = s.market.rare;
   return r && r.k === k && (s.market.bought[k] || 0) < r.max;
 }
 export function buy(s, k, packs = 1, emergency = false) {
   const ing = D.INGREDIENTS[k];
   if (!emergency && !canBuy(s, k)) return { ok: false, msg: 'Tidak dijual hari ini.' };
-  if (emergency && (ing.rare && !(k === 'keju' && s.babak >= 2) || (ing.babak && s.babak < ing.babak))) return { ok: false, msg: 'Warung sebelah tidak jual itu.' };
+  if (emergency && ((ing.rare && (k === 'aren' || !bahanTetap(s, k))) || (ing.babak && s.babak < ing.babak))) return { ok: false, msg: 'Warung sebelah tidak jual itu.' };
   let price = emergency ? Math.round(s.market.prices[k] * 1.25 / 100) * 100 : marketPrice(s, k);
   const total = price * packs;
   if (s.saldo < total) return { ok: false, msg: 'Saldo tidak cukup.' };
@@ -300,7 +308,7 @@ export function unbuy(s, k) {
 // ---------- Misi ----------
 function genMissions(s) {
   const pool = D.MISSIONS.filter(m => !m.minDay || s.day >= m.minDay).filter(m => (m.babak || 1) <= (s.babak || 1)).filter(m => m.id !== 'ojek5' || s.ojek.unlocked || s.day >= D.OJEK.unlockDay);
-  const MM = D.MISSION_MUL[Math.min(2, s.babak || 1)];
+  const MM = D.perBabak(D.MISSION_MUL, s.babak);
   const out = [];
   while (out.length < 3 && pool.length) {
     const i = Math.floor(rng(s) * pool.length); const m = pool.splice(i, 1)[0];
@@ -337,6 +345,8 @@ export function openShop(s) {
     ojek5: 0, ojekDone: 0, ojekFail: 0, tips: 0, bonus: 0, regularsSeen: {}, kttToday: null, pakrtToday: false, mysteryToday: 0, limaToday: 0,
     arrivals: 0, lastArrival: 0, gas: 0, kios: 0,
   };
+  if (is24(s)) { s.dayStats.larut = 0; s.dayStats.kerja = {}; s.dayStats.gol = 0; siapkanJadwal(s); }
+  s.shiftNow = null;
   s.preBelanja = 0;
   clearKitchen(s);
   if (s.event === 'kritikus') s.dayStats.mysteryPlan = ri(s, 0, 2);
@@ -346,11 +356,11 @@ export function openShop(s) {
 }
 
 export function currentPhase(s) {
-  for (const p of D.PHASES) if (s.minute < p.to) return p;
+  for (const p of phasesOf(s)) if (s.minute < p.to) return p;
   return null;
 }
 export function clockLabel(m) {
-  const h = Math.floor(m / 60), mm = Math.floor(m % 60);
+  const h = Math.floor(m / 60) % 24, mm = Math.floor(m % 60);
   return `${String(h).padStart(2, '0')}.${String(mm).padStart(2, '0')}`;
 }
 
@@ -363,9 +373,11 @@ export function update(s, dt) {
   const ph = currentPhase(s);
   if (ph) {
     s.minute += (ph.to - ph.from) / ph.dur * dt;
-    if (s.minute >= 1320) { s.minute = 1320; s.phase = 'tutup'; s.closeAt = s.clock; emit({ t: 'closing' }); }
+    const tutup = closeMinute(s);
+    if (s.minute >= tutup) { s.minute = tutup; s.phase = 'tutup'; s.closeAt = s.clock; emit({ t: 'closing' }); }
   }
   updateKitchen(s, dt);
+  if (is24(s) && s.phase === 'buka') { shiftLogic(s, ph); golLogic(s); }
   if (s.phase === 'buka') { spawnLogic(s, dt, ph); ojekLogic(s, dt); boronganLogic(s); }
   updateCustomers(s, dt);
   helperLogic(s, dt);
@@ -389,7 +401,8 @@ function updateKitchen(s, dt) {
     let wokOn = k.wok.some(w => w);
     for (const w of k.wok) if (w) w.t += dt;
     let pour = 0;
-    for (const g of k.glasses) if (g && g.t < D.COOK.pour) { g.t += dt; pour++; if (g.t >= D.COOK.pour) emit({ t: 'pourDone' }); }
+    const cepat = s.upgrades.mesinKopi && is24(s) ? 2 : 1;
+    for (const g of k.glasses) if (g && g.t < D.COOK.pour) { g.t += dt * cepat; pour++; if (g.t >= D.COOK.pour) emit({ t: 'pourDone' }); }
     let kios = 0;
     for (const t of (k.teflon || [])) if (t) { t.t += dt; kios += D.GAS_USE.teflon; }
     let grillOn = false;
@@ -550,15 +563,16 @@ export function startDrink(s, base) {
   emit({ t: 'sfx', n: base === 'esTeh' ? 'ice' : 'pour' }); tutorial(s, 'bar');
   return { ok: true, i };
 }
-const ADDON_FOR = { jahe: ['kopiHitam', 'kopiJahe'], aren: ['kopiSusu', 'kopiAren'], susu: ['esTeh', 'tehTarik'] };
+// tambahan minuman: jenis minuman dasar dan resep yang membukanya
+export const ADDON_FOR = { jahe: [['kopiHitam', 'kopiJahe'], ['kopiSusu', 'kopiSubuh']], aren: [['kopiSusu', 'kopiAren']], susu: [['esTeh', 'tehTarik']] };
 export function addDrinkAddon(s, addon) {
-  const [base, rec] = ADDON_FOR[addon];
-  if (!s.recipes[rec]) return fail('Resepnya belum ketemu');
-  const cands = s.kitchen.glasses.map((g, i) => [g, i]).filter(([g]) => g && g.base === base && !g.addon);
-  if (!cands.length) return fail(`Buat ${dishName('dr:' + base)} dulu`);
+  const opts = ADDON_FOR[addon].filter(([, rec]) => s.recipes[rec]);
+  if (!opts.length) return fail('Resepnya belum ketemu');
+  const cands = s.kitchen.glasses.map((g, i) => [g, i]).filter(([g]) => g && !g.addon && opts.some(([b]) => b === g.base));
+  if (!cands.length) return fail(`Buat ${opts.map(([b]) => dishName('dr:' + b)).join(' / ')} dulu`);
   if (!has(s, addon)) return fail('Stoknya habis');
   useStock(s, addon);
-  const [g, i] = pickTarget(cands, () => `dr:${base}:${addon}`, s);
+  const [g, i] = pickTarget(cands, (g) => `dr:${g.base}:${addon}`, s);
   g.addon = addon;
   emit({ t: 'sfx', n: 'stir' });
   return { ok: true, i };
@@ -611,7 +625,7 @@ export function liftTeflon(s, i) {
 export function trashTeflon(s, i) { if (s.kitchen.teflon[i]) { if (teflonState(s.kitchen.teflon[i]) === 'gosong') { s.dayStats.gosong++; missionFail(s, 'noWaste'); } s.kitchen.teflon[i] = null; emit({ t: 'sfx', n: 'trash' }); return { ok: true }; } return fail(''); }
 export function addSambal(s) {
   const k = s.kitchen;
-  const cands = (k.plates || []).map((p, i) => [p, i]).filter(([p]) => p && !p.cabai);
+  const cands = (k.plates || []).map((p, i) => [p, i]).filter(([p]) => p && !p.cabai && !p.kornet);
   if (!cands.length) return fail('Angkat nasi telur ke piring dulu');
   if (!has(s, 'cabai')) return fail('Stok cabai habis');
   const [p, i] = pickTarget(cands, () => ntKey(1), s);
@@ -619,10 +633,21 @@ export function addSambal(s) {
   emit({ t: 'sfx', n: 'sprinkle' });
   return { ok: true, i };
 }
+export function addKornetNasi(s) {
+  const k = s.kitchen;
+  if (!s.recipes.nasiKornet) return fail('Resepnya belum ketemu');
+  const cands = (k.plates || []).map((p, i) => [p, i]).filter(([p]) => p && !p.cabai && !p.kornet);
+  if (!cands.length) return fail('Angkat nasi telur ke piring dulu');
+  if (!has(s, 'kornet')) return fail('Stok kornet habis');
+  const [p, i] = cands[0];
+  useStock(s, 'kornet'); p.kornet = true;
+  emit({ t: 'sfx', n: 'sprinkle' });
+  return { ok: true, i };
+}
 export function trashPlate(s, i) { if (s.kitchen.plates[i]) { s.kitchen.plates[i] = null; emit({ t: 'sfx', n: 'trash' }); return { ok: true }; } return fail(''); }
 export function servePlate(s, i) {
   const p = s.kitchen.plates[i]; if (!p) return fail('');
-  const r = serveDish(s, ntKey(p.cabai), p.q, { from: 'plate', i });
+  const r = serveDish(s, ntKey(p.cabai, p.kornet), p.q, { from: 'plate', i });
   if (r.ok) { s.kitchen.plates[i] = null; s.dayStats.kios++; mission(s, 'serveKios'); }
   return r;
 }
@@ -828,12 +853,91 @@ function completeCustomer(s, c) {
     if (g && !g.datang) { g.datang = s.day; s.saldo += D.KODE_TAMU.tip; ds.bonus += D.KODE_TAMU.tip; emit({ t: 'toast', text: `${c.name} meninggalkan tip Rp${D.KODE_TAMU.tip.toLocaleString('id-ID')}. Salam dari Kos Tanggal Tua!` }); }
   }
   // langganan
+  if (c.ktt) (s.kttSeen ||= {})[c.ktt] = (s.kttSeen[c.ktt] || 0) + 1;
+  if (is24(s) && s.minute >= 1320) { ds.larut = (ds.larut || 0) + 1; mission(s, 'larut'); }
   if (c.regular) {
     const r = s.regulars[c.regular] ||= { visits: 0 };
     r.visits++;
+    if (c.bab) lanjutCerita(s, c, r);
     if (r.visits === 3) emit({ t: 'toast', text: `${c.name} sekarang langganan tetap! ★` });
   }
   if (c.firstRecipe) { s.pop = clamp(s.pop + 2, D.DEMAND.popMin, D.DEMAND.popMax); emit({ t: 'toast', text: `${c.name || 'Pembeli'} terkesan dengan ${D.RECIPES[c.firstRecipe].name}!` }); }
+}
+
+// ---------- Cerita langganan: satu bagian per kunjungan yang berhasil dilayani ----------
+function lanjutCerita(s, c, r) {
+  const R = D.REGULARS.find(x => x.id === c.regular); if (!R || c.bab <= (r.cerita || 0)) return;
+  r.cerita = c.bab;
+  if (c.bab < R.cerita.length) return;
+  const H = R.hadiah || {};
+  if (H.cash) { s.saldo += H.cash; s.dayStats.bonus += H.cash; }
+  if (H.item) addStock(s, H.item, H.q, 0);
+  emit({ t: 'cerita', id: R.id, name: R.name, text: H.text || '' });
+}
+function kalimatLangganan(s, R) {
+  const n = s.challenge || s.rekam ? 99 : (s.regulars[R.id]?.cerita || 0);
+  return n < (R.cerita || []).length ? { line: R.cerita[n], bab: n + 1 } : { line: R.line, bab: 0 };
+}
+
+// ---------- Pegawai bergiliran (Babak 3) ----------
+export const shiftOf = (ph) => ph ? D.SHIFTS.findIndex(x => x.phases.includes(ph.id)) : -1;
+export const pegawai = (s) => Object.keys(D.STAFF).filter(id => s.upgrades[id]);
+export function siapkanJadwal(s) {
+  s.jadwal ||= {}; s.tenaga ||= {};
+  for (const id in D.STAFF) { if (!Array.isArray(s.jadwal[id])) s.jadwal[id] = D.STAFF[id].def.slice(); if (typeof s.tenaga[id] !== 'number') s.tenaga[id] = D.TENAGA.mulai; }
+}
+export function aturShift(s, id, sh, on) { siapkanJadwal(s); if (!s.jadwal[id] || sh < 0 || sh > 2) return { ok: false }; s.jadwal[id][sh] = on ? 1 : 0; return { ok: true }; }
+export const lelah = (s, id) => is24(s) && (s.tenaga?.[id] ?? 100) < D.TENAGA.lelah;
+// jadwal yang aman: yang segar dua shift, yang lelah satu shift, dan setiap shift sebisanya ada yang jaga
+export function jadwalOtomatis(s) {
+  siapkanJadwal(s);
+  const ids = pegawai(s), jaga = [0, 0, 0];
+  for (const id of ids) { const u = D.STAFF[id].utama; s.jadwal[id] = [0, 0, 0]; s.jadwal[id][u] = 1; jaga[u]++; }
+  for (const id of ids.filter(x => s.tenaga[x] >= 62).sort((a, b) => s.tenaga[b] - s.tenaga[a])) {
+    const pil = [0, 1, 2].filter(x => !s.jadwal[id][x]).sort((a, b) => jaga[a] - jaga[b] || (a === 1 ? -1 : b === 1 ? 1 : 0))[0];
+    s.jadwal[id][pil] = 1; jaga[pil]++;
+  }
+  return { ok: true };
+}
+export function bertugas(s, id) {
+  if (!s.upgrades[id] || s.phase !== 'buka') return false;
+  const ph = currentPhase(s);
+  if (!is24(s)) return id === 'helper' ? !!(ph && ph.rush) : id === 'sari' && (s.babak || 1) >= 2;
+  return !!(s.jadwal && s.jadwal[id] && s.jadwal[id][shiftOf(ph)]);
+}
+function tutupShift(s) {
+  if (s.shiftNow == null) return;
+  const sh = s.shiftNow, T = D.TENAGA;
+  for (const id of pegawai(s)) {
+    const kerja = s.dayStats.kerja?.[id]?.[sh];
+    s.tenaga[id] = clamp(s.tenaga[id] + (kerja ? -T.kerja[sh] : T.istirahat), 0, 100);
+  }
+  s.shiftNow = null;
+}
+function shiftLogic(s, ph) {
+  const sh = shiftOf(ph); if (sh < 0) return;
+  if (s.shiftNow !== sh) {
+    const ganti = s.shiftNow != null; if (ganti) tutupShift(s);
+    s.shiftNow = sh; siapkanJadwal(s);
+    if (ganti) emit({ t: 'shift', sh, nama: pegawai(s).filter(id => s.jadwal[id][sh]).map(id => D.STAFF[id].name) });
+  }
+  for (const id of pegawai(s)) if (s.jadwal[id][sh]) { const K = s.dayStats.kerja ||= {}; (K[id] ||= [0, 0, 0])[sh] = 1; }
+}
+export function gajiHari(s) {
+  if (!is24(s)) return (s.upgrades.helper ? D.UPGRADES.find(u => u.id === 'helper').wage : 0) + (s.upgrades.sari && s.babak >= 2 ? D.UPGRADES.find(u => u.id === 'sari').wage : 0);
+  let t = 0; const K = s.dayStats?.kerja || {};
+  for (const id in K) t += K[id].reduce((a, b) => a + b, 0) * D.STAFF[id].wage;
+  return t;
+}
+// nobar final: tiap gol, pembeli yang menunggu jadi sabar lagi dan beberapa pesanan berikutnya memberi tip lebih
+function golLogic(s) {
+  const ev = s.event && D.EVENTS[s.event], ds = s.dayStats; if (!ev || !ev.gol) return;
+  if (s.minute < (ev.gol[ds.gol || 0] ?? Infinity)) return;
+  ds.gol = (ds.gol || 0) + 1;
+  const isi = s.upgrades.proyektor ? 0.6 : 0.35;
+  for (const c of s.customers) if (c.st === 'order' || c.st === 'queue') c.pat = Math.min(c.patMax, c.pat + c.patMax * isi);
+  s.luck += s.upgrades.proyektor ? 5 : 3; s.pop = clamp(s.pop + 1, D.DEMAND.popMin, D.DEMAND.popMax);
+  emit({ t: 'gol', n: ds.gol });
 }
 
 function addRating(s, stars) {
@@ -851,13 +955,20 @@ function arrivalMult(s, ph) {
   m *= tua ? D.DEMAND.tanggalTua.arrival : D.DEMAND.tanggalMuda.arrival;
   if (dateOf(s.day).d === 1) m *= D.DEMAND.gajianBoost;
   const ev = s.event && D.EVENTS[s.event];
-  if (ev && ev.arrival) { if (ev.arrival.all) m *= ev.arrival.all; if (ev.arrival[ph.id]) m *= ev.arrival[ph.id]; }
+  if (ev && ev.arrival && !(s.event === 'matiLampu' && !padam(s))) { if (ev.arrival.all) m *= ev.arrival.all; if (ev.arrival[ph.id]) m *= ev.arrival[ph.id]; }
   if (s.upgrades.papan) m *= 1.12;
   if (ph.id === 'malam') { if (s.upgrades.terpal) m *= 1.3; if (s.upgrades.colokan) m *= 1.4; }
   if ((s.babak || 1) >= 2) {
     if (s.upgrades.neon) m *= 1.12;
     if (ph.id === 'malam' && s.upgrades.tvKios) m *= s.event === 'bola' ? 1.5 : 1.25;
-    if (s.rival && s.rival.open) m *= 1 - rivalPull(s);
+    if (s.rival && s.rival.open && !D.isLarut(ph.id)) m *= 1 - rivalPull(s);   // Kafe Senja tutup jam 9 malam
+  }
+  if (is24(s)) {
+    const larut = D.isLarut(ph.id);
+    if (larut && s.upgrades.colokan) m *= 1.12;
+    if (larut && s.upgrades.tvKios) m *= 1.08;
+    if (s.upgrades.proyektor && (larut || ph.id === 'malam')) m *= ev && ev.gol ? 1.3 : 1.15;
+    if (larut && s.upgrades.cctv) m *= 1.22;
   }
   // harga murah → lebih ramai
   const ratio = avgPriceRatio(s);
@@ -907,7 +1018,7 @@ function spawnLogic(s, dt, ph) {
     return;
   }
   // jaga agar tak terlalu lama sepi: bila jeda terlalu panjang, satu pembeli datang
-  const maxGap = s.rekam ? 2.4 : ph.rush ? 18 : 34;
+  const maxGap = s.rekam ? 2.4 : ph.rush ? 18 : ph.gap || 34;
   const due = s.clock - (s.dayStats.lastArrival || 0) > maxGap;
   const rk = s.rekam ? 3 : 1;
   if (active < ramp(s, 'maxOrders') + (s.rekam ? 2 : 0) && (rng(s) < rate * rk * dt || due)) {
@@ -916,7 +1027,7 @@ function spawnLogic(s, dt, ph) {
     for (let g = 0; g < group; g++) spawnCustomer(s, ph, g > 0);
   }
   // Pak RT si kucing
-  if (s.day >= 2 && !s.dayStats.pakrtToday && (ph.id === 'siang' || ph.id === 'malam') && rng(s) < 0.006 * dt) {
+  if (s.day >= 2 && !s.dayStats.pakrtToday && (ph.id === 'siang' || isMalam(ph)) && rng(s) < 0.006 * dt) {
     if (rng(s) < 0.5) { s.dayStats.pakrtToday = true; s.cat = { t: 0, dur: 30, fed: false }; emit({ t: 'cat' }); }
     else s.dayStats.pakrtToday = true;
   }
@@ -942,6 +1053,7 @@ export function feedCat(s) {
   const i = s.kitchen.rack.findIndex(r => r.type === 'tempe') >= 0 ? s.kitchen.rack.findIndex(r => r.type === 'tempe') : (s.kitchen.rack.length ? 0 : -1);
   if (i < 0) { emit({ t: 'say', cid: 'cat', text: 'Meong? (minta gorengan)' }); return fail('Rak gorengan kosong'); }
   s.kitchen.rack.splice(i, 1);
+  (s.kttSeen ||= {}).pakrt = (s.kttSeen.pakrt || 0) + 1;
   s.cat.fed = true; s.cat.dur = s.cat.t + 6; s.luck = 3;
   emit({ t: 'catFed' }); emit({ t: 'sfx', n: 'meow' });
   return { ok: true };
@@ -976,6 +1088,7 @@ function availKey(s, k) {
   }
   const kt = s.kitchen;
   if (d.st === 'nt') {
+    if (d.kornet && !(s.recipes.nasiKornet && has(s, 'kornet'))) return false;
     if ((kt.plates || []).some(Boolean) || (kt.teflon || []).some(Boolean)) return !d.cabai || has(s, 'cabai');
     return has(s, 'nasi') && has(s, 'telur') && (!d.cabai || has(s, 'cabai'));
   }
@@ -989,13 +1102,13 @@ function availKey(s, k) {
     return has(s, 'sirup') && ((has(s, 'es') && has(s, 'buah')) || (kt.ec || []).some(Boolean));
   }
   const ings = DRINK_ING[d.base]; for (const i of ings) if (!has(s, i)) return false;
-  if (d.addon) { const rec = ADDON_FOR[d.addon][1]; if (!s.recipes[rec] || !has(s, d.addon)) return false; }
+  if (d.addon) { const rec = recipeOfKey(k); if (!s.recipes[rec] || !has(s, d.addon)) return false; }
   return true;
 }
 
 function genOrder(s, type, ph, spendMul) {
   const T = D.CUSTOMER_TYPES[type]; const W = D.WEATHER[s.weather];
-  const pagi = ph.id === 'pagi', malam = ph.id === 'malam';
+  const pagi = ph.id === 'pagi', malam = isMalam(ph), dini = D.isLarut(ph.id);
   const wMi = T.prefs.mi * W.mi * (pagi ? 0.7 : malam ? 1.3 : 1.2);
   const wWok = T.prefs.wok * W.wok * (pagi ? 1.4 : 1);
   const wBar = T.prefs.bar * (pagi ? 1.3 : 1);
@@ -1029,6 +1142,7 @@ function genOrder(s, type, ph, spendMul) {
     let k = 'dr:' + b;
     if (b === 'kopiHitam' && unlocked('kopiJahe') && rng(s) < (W.mi > 1.2 ? 0.45 : 0.15)) k = D.RECIPES.kopiJahe.dish;
     if (b === 'kopiSusu' && unlocked('kopiAren') && rng(s) < 0.35) k = D.RECIPES.kopiAren.dish;
+    if (b === 'kopiSusu' && unlocked('kopiSubuh') && rng(s) < (dini ? 0.5 : 0.15)) k = D.RECIPES.kopiSubuh.dish;
     if (b === 'esTeh' && unlocked('tehTarik') && rng(s) < 0.3) k = D.RECIPES.tehTarik.dish;
     order.push(k);
   }
@@ -1040,7 +1154,7 @@ function genOrder(s, type, ph, spendMul) {
       order.push('gr:' + t);
     }
   }
-  if (pack.startsWith('nt')) order.unshift(ntKey(rng(s) < 0.4));
+  if (pack.startsWith('nt')) { let k = ntKey(rng(s) < 0.4); if (unlocked('nasiKornet') && rng(s) < (dini ? 0.4 : 0.18)) k = D.RECIPES.nasiKornet.dish; order.unshift(k); }
   if (pack.startsWith('rb')) {
     let top = rng(s) < 0.55 ? 'coklat' : 'keju';
     if (unlocked('rotiDuo') && rng(s) < 0.22) top = 'ck';
@@ -1064,12 +1178,13 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
     if (ev && ev.typeMult && ev.typeMult[id]) w *= ev.typeMult[id];
     if (id === 'pelajar' && ph.id === 'malam') w *= 0.2;
     if (id === 'ibu' && ph.id === 'malam') w *= 0.3;
-    if (id === 'gamer' && ph.id !== 'malam') w *= 0.3;
+    if (id === 'gamer' && !isMalam(ph)) w *= 0.3;
     if ((s.babak || 1) >= 2) {
       if (D.KIOS_TYPE_W[id] != null) w = Math.max(w, D.KIOS_TYPE_W[id]) * (id === 'pelajar' && ph.id === 'malam' ? 0.2 : 1);
       const ch = s.rival && s.rival.open && s.rival.choice && D.RIVAL[s.rival.choice].types[id];
       if (ch) w *= ch;
     }
+    if (is24(s) && D.isLarut(ph.id)) { w = D.MALAM_TYPE_W[id] * (id === 'gamer' && !s.upgrades.colokan ? 0.3 : 1) * (s.upgrades.cctv && (id === 'perawat' || id === 'pekerja') ? 1.6 : 1); if (ev && ev.typeMult && ev.typeMult[id]) w *= ev.typeMult[id]; }
     return [id, w];
   });
   let type = forced?.type || wpick(s, types);
@@ -1089,7 +1204,7 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
     const regs = D.REGULARS.filter(r => !ds.regularsSeen[r.id]);
     if (regs.length && rng(s) < 0.09) {
       const r = pick(s, regs); ds.regularsSeen[r.id] = true;
-      c.type = r.type; c.look = genLookSeeded(s, r.id, r.type); c.name = r.name; c.regular = r.id; c.fav = r.fav; c.line = r.line;
+      c.type = r.type; c.look = genLookSeeded(s, r.id, r.type); c.name = r.name; c.regular = r.id; c.fav = r.fav; const kl = kalimatLangganan(s, r); c.line = kl.line; c.bab = kl.bab;
     } else if (D.GUESTS.length && rng(s) < D.GUEST_CHANCE && D.GUESTS.some(g => !(ds.guestsSeen || {})[g.id])) {
       const gs = D.GUESTS.filter(g => !(ds.guestsSeen || {})[g.id]); const g = pick(s, gs); (ds.guestsSeen ||= {})[g.id] = true;
       c.type = D.CUSTOMER_TYPES[g.type] ? g.type : 'mahasiswa'; c.look = g.look || genLookSeeded(s, g.id, c.type); c.name = g.name; c.guest = g.id; c.fav = g.fav && g.fav.length ? g.fav : null; c.line = g.line;
@@ -1100,14 +1215,14 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
     } else if ((s.event === 'kritikus' && ds.mysteryToday < 1 && ph.id === ['pagi', 'siang', 'sore'][ds.mysteryPlan || 0]) || (s.day >= 4 && rng(s) < 0.012 && ds.mysteryToday < 1)) {
       c.mystery = true; ds.mysteryToday++; c.name = 'Tamu Misterius';
     } else if (rng(s) < (s.upgrades.colokan ? 0.09 : 0.035) && ph.id !== 'pagi' && ds.limaToday < 2) {
-      c.lima = true; ds.limaToday++; c.type = 'mahasiswa'; c.look = genLook(s, 'mahasiswa');
+      c.lima = true; ds.limaToday++; c.type = 'mahasiswa'; c.look = genLook(s, 'mahasiswa'); if (is24(s) && D.isLarut(ph.id)) c.tidur = true;
     }
   }
   if (!free.length && queue >= D.DEMAND.queueMax) { ds.lostFull++; s.totals.lost++; emit({ t: 'lost', why: 'penuh' }); return null; }
   // pesanan
   const tua = isTanggalTua(s.day);
   const spendMul = D.CUSTOMER_TYPES[c.type].spend * (tua ? D.DEMAND.tanggalTua.spend : D.DEMAND.tanggalMuda.spend);
-  let wanted = forced?.order ? forced.order.slice() : c.lima ? ['dr:esTeh'] : c.fav ? (rng(s) < 0.8 ? c.fav.slice() : genOrder(s, c.type, ph, spendMul)) : genOrder(s, c.type, ph, spendMul);
+  let wanted = forced?.order ? forced.order.slice() : c.lima ? [c.tidur ? 'dr:kopiHitam' : 'dr:esTeh'] : c.fav ? (rng(s) < 0.8 ? c.fav.slice() : genOrder(s, c.type, ph, spendMul)) : genOrder(s, c.type, ph, spendMul);
   // ketersediaan
   const avail = wanted.filter(k => availKey(s, k));
   if (!avail.length) { ds.lostHabis++; s.totals.lost++; s.pop = clamp(s.pop - 0.4, D.DEMAND.popMin, D.DEMAND.popMax); emit({ t: 'lost', why: 'habis', key: wanted[0] }); return null; }
@@ -1172,11 +1287,11 @@ export function answerAsk(s, cid, yes) {
 }
 export function limaAction(s, cid, act) {
   const c = s.customers.find(c => c.id === cid); if (!c || c.st !== 'lima') return fail('');
-  if (act === 'biar') { c.tolerated = true; emit({ t: 'say', cid, text: 'Makasih, Bang. WiFi-nya kenceng.' }); }
+  if (act === 'biar') { c.tolerated = true; emit({ t: 'say', cid, text: c.tidur ? 'Zzz... lima menit lagi, Bu...' : 'Makasih, Bang. WiFi-nya kenceng.' }); }
   else if (act === 'tawar') {
     if (rng(s) < 0.6) { c.st = 'order'; c.order.push({ k: 'gr:' + pick(s, ['bakwan', 'tempe']), done: false, q: 1 }, { k: 'gr:bakwan', done: false, q: 1 }); c.pat = c.patMax = 30; c.lima = true; c.extra = true; emit({ t: 'say', cid, text: 'Boleh deh, dua gorengan.' }); }
     else emit({ t: 'say', cid, text: 'Nanti aja, Bang. Lagi hemat.' });
-  } else if (act === 'usir') { c.st = 'leave'; c.t = 0; c.mood = 'meh'; s.pop = clamp(s.pop - 2, D.DEMAND.popMin, D.DEMAND.popMax); emit({ t: 'say', cid, text: 'Oh... iya, permisi.' }); }
+  } else if (act === 'usir') { c.st = 'leave'; c.t = 0; c.mood = 'meh'; s.pop = clamp(s.pop - 2, D.DEMAND.popMin, D.DEMAND.popMax); emit({ t: 'say', cid, text: c.tidur ? 'Hah? Udah pagi? Permisi...' : 'Oh... iya, permisi.' }); }
   return { ok: true };
 }
 
@@ -1221,7 +1336,7 @@ function ojekLogic(s, dt) {
   let rate = D.OJEK.baseRate * clamp((s.rating.avg - 2.6) / 1.4, 0.1, 1.5) * (0.6 + s.pop / 75);
   if (ev && ev.ojek) rate *= ev.ojek;
   if (s.weather === 'hujan' || s.weather === 'hujanDeras') rate *= 1.6;
-  if (ph && !ph.rush) rate *= 0.6;
+  if (ph && !ph.rush) rate *= D.isLarut(ph.id) ? 0.85 : 0.6;
   if (s.upgrades.neon && (s.babak || 1) >= 2) rate *= 1.2;
   if (s.ojek.offers.length < 1 && ojekSlotsFree(s) > 0 && rng(s) < rate * dt) {
     const order = genOrder(s, 'mahasiswa', ph, 1.0).filter(k => availKey(s, k)).slice(0, 3);
@@ -1249,8 +1364,8 @@ export function acceptOjek(s, id, yes) {
 
 // ---------- Pembantu ----------
 function sariLogic(s, dt) {
-  if (!s.upgrades.sari || (s.babak || 1) < 2 || s.phase !== 'buka') return;
-  s.sariT = (s.sariT || 0) + dt;
+  if (!bertugas(s, 'sari')) return;
+  s.sariT = (s.sariT || 0) + dt / (lelah(s, 'sari') ? D.TENAGA.lambat : 1);
   if (s.sariT < 1.5) return;
   s.sariT = 0;
   const k = s.kitchen; const need = neededKeys(s);
@@ -1271,11 +1386,40 @@ function sariLogic(s, dt) {
     if (want > have && k.glasses.some(g => !g)) { const r = startDrink(s, base); if (r.ok) return did('make'); }
   }
 }
+// Bang Jali (Babak 3): merebus mi dan membuat nasi telur yang dipesan, tidak mengantar
+function jaliLogic(s, dt) {
+  if (!is24(s) || !bertugas(s, 'jali')) { s.jaliT = 0; return; }
+  s.jaliT = (s.jaliT || 0) + dt / (lelah(s, 'jali') ? D.TENAGA.lambat : 1);
+  if (s.jaliT < 1.4) return;
+  s.jaliT = 0;
+  const k = s.kitchen, need = neededKeys(s), did = (what) => { emit({ t: 'helper', what, who: 'jali' }); };
+  const mi = []; for (const x in need) if (x.startsWith('mi:')) for (let i = 0; i < need[x]; i++) mi.push(parseKey(x));
+  // mangkuk yang sudah jadi memenuhi sebagian pesanan
+  const sisa = mi.slice(); for (const b of k.bowls) if (b) { const i = sisa.findIndex(d => d.style === b.style && d.telur === b.telur && d.cabai >= b.cabai); if (i >= 0) sisa.splice(i, 1); }
+  // bumbu yang kurang di mangkuk
+  for (const b of k.bowls) if (b && !need[bowlKey(b)]) {
+    const d = mi.find(d => d.style === b.style && d.telur === b.telur && d.cabai >= b.cabai && (d.kornet || !b.kornet)); if (!d) continue;
+    if (d.cabai > b.cabai && has(s, 'cabai')) { useStock(s, 'cabai'); b.cabai++; emit({ t: 'sfx', n: 'sprinkle' }); return did('bumbu'); }
+    if (d.kornet && !b.kornet && has(s, 'kornet')) { useStock(s, 'kornet'); b.kornet = true; emit({ t: 'sfx', n: 'sprinkle' }); return did('bumbu'); }
+  }
+  const pi = k.pots.findIndex(p => p && potState(p) === 'pas');
+  if (pi >= 0 && k.bowls.some(b => !b)) { const d = sisa.find(d => d.telur === k.pots[pi].telur); if (d && drainPot(s, pi, d.style).ok) return did('lift'); }
+  const ti = (k.teflon || []).findIndex(t => t && teflonState(t) === 'pas');
+  if (ti >= 0 && k.plates.some(p => !p) && has(s, 'nasi') && liftTeflon(s, ti).ok) return did('lift');
+  const nTelur = sisa.filter(d => d.telur).length, pTelur = k.pots.filter(p => p && p.telur).length;
+  if (nTelur > pTelur && k.pots.some(p => p && !p.telur && potState(p) === 'mentah') && has(s, 'telur')) { const p = k.pots.find(p => p && !p.telur && potState(p) === 'mentah'); useStock(s, 'telur'); p.telur = true; emit({ t: 'sfx', n: 'egg' }); return did('bumbu'); }
+  if (sisa.length > k.pots.filter(Boolean).length && k.pots.some(p => !p) && gasOK(s) && has(s, 'mi') && startMi(s).ok) return did('make');
+  const ntN = Object.keys(need).filter(x => x.startsWith('nt:')).reduce((a, x) => a + need[x], 0);
+  const sb = (need['nt:c1'] || 0) - (k.plates || []).filter(p => p && p.cabai).length;
+  if (sb > 0 && k.plates.some(p => p && !p.cabai && !p.kornet) && (need['nt:c0'] || 0) < k.plates.filter(p => p && !p.cabai && !p.kornet).length && has(s, 'cabai') && addSambal(s).ok) return did('bumbu');
+  const kr = (need['nt:c0:k1'] || 0) - (k.plates || []).filter(p => p && p.kornet).length;
+  if (kr > 0 && k.plates.some(p => p && !p.cabai && !p.kornet) && has(s, 'kornet') && addKornetNasi(s).ok) return did('bumbu');
+  if (ntN > k.teflon.filter(Boolean).length + k.plates.filter(Boolean).length && k.teflon.some(t => !t) && gasOK(s) && has(s, 'nasi') && has(s, 'telur') && has(s, 'minyak') && startNasiTelur(s).ok) return did('make');
+}
 function helperLogic(s, dt) {
-  sariLogic(s, dt);
-  if (!s.upgrades.helper || s.phase !== 'buka') return;
-  const ph = currentPhase(s); if (!ph || !ph.rush) { s.helperT = 0; return; }
-  s.helperT = (s.helperT || 0) + dt;
+  sariLogic(s, dt); jaliLogic(s, dt);
+  if (!bertugas(s, 'helper')) { if (s.upgrades.helper && s.phase === 'buka') s.helperT = 0; return; }
+  s.helperT = (s.helperT || 0) + dt / (lelah(s, 'helper') ? D.TENAGA.lambat : 1);
   if (s.helperT < 1.25) return;
   s.helperT = 0;
   const k = s.kitchen;
@@ -1294,7 +1438,7 @@ function helperLogic(s, dt) {
   if ((s.babak || 1) >= 2) {
     const ti = (k.teflon || []).findIndex(t => t && teflonState(t) === 'pas');
     if (ti >= 0 && k.plates.some(p => !p) && liftTeflon(s, ti).ok) { emit({ t: 'helper', what: 'lift' }); return; }
-    const pi = (k.plates || []).findIndex(p => p && need[ntKey(p.cabai)]);
+    const pi = (k.plates || []).findIndex(p => p && need[ntKey(p.cabai, p.kornet)]);
     if (pi >= 0 && servePlate(s, pi).ok) { emit({ t: 'helper', what: 'serve' }); return; }
     const gi2 = (k.grill || []).findIndex(r => r && r.top && rotiState(r) === 'matang' && need[rbKey(r.top)]);
     if (gi2 >= 0 && serveRoti(s, gi2).ok) emit({ t: 'helper', what: 'serve' });
@@ -1346,6 +1490,7 @@ export function labTry(s, base, extras) {
   for (const id in D.RECIPES) {
     const R = D.RECIPES[id];
     if ([...R.combo].sort().join('|') === combo) {
+      if ((R.babak || 1) > (s.babak || 1)) return { ok: true, found: null, msg: 'Rasanya menjanjikan, tapi belum ada pembelinya. Coba lagi di babak berikutnya.' };
       if (R.find === 'kode') return { ok: true, found: null, msg: 'Rasanya familiar... tapi resep ini hanya terbuka lewat kode rahasia.' };
       if (s.recipes[id]) return { ok: true, found: null, msg: `Ini ${R.name}! Sudah ada di buku resep.` };
       s.recipes[id] = true;
@@ -1380,6 +1525,7 @@ export function redeemCode(s, raw) {
 // ---------- Tutup hari ----------
 function endDay(s) {
   const ds = s.dayStats;
+  if (is24(s)) tutupShift(s);
   const waste = [];
   // gorengan sisa
   if (s.kitchen.rack.length) { waste.push(`${s.kitchen.rack.length} gorengan sisa dingin`); ds.wasteRack += s.kitchen.rack.length; }
@@ -1402,7 +1548,7 @@ function endDay(s) {
   }
   const B = bab(s);
   const fixed = B.cost.sewa + B.cost.listrik;
-  const wage = (s.upgrades.helper ? D.UPGRADES.find(u => u.id === 'helper').wage : 0) + (s.upgrades.sari && s.babak >= 2 ? D.UPGRADES.find(u => u.id === 'sari').wage : 0);
+  const wage = gajiHari(s);
   s.saldo -= fixed + wage;
   // misi akhir hari
   mission(s, 'noLeave', 0, 1);
@@ -1414,7 +1560,7 @@ function endDay(s) {
   s.btot ||= { revenue: 0, served: 0, profit: 0, stars: 0 };
   s.btot.profit += profit; s.btot.served += ds.served; s.btot.revenue += ds.revenue;
   // bintang hari ini
-  const starTarget = (D.STARS[Math.min(2, s.babak || 1)] || D.STARS[1]).profit;
+  const starTarget = D.perBabak(D.STARS, s.babak).profit;
   const crit = [
     { text: `Untung ≥ Rp${fmt(starTarget)}`, ok: profit >= starTarget },
     { text: 'Tak ada pembeli kabur', ok: ds.angry === 0 && ds.ojekFail === 0 },
@@ -1438,10 +1584,11 @@ function endDay(s) {
     lost: ds.lostFull + ds.lostHabis + ds.lostPrice, lostFull: ds.lostFull, lostHabis: ds.lostHabis, lostPrice: ds.lostPrice,
     tips: ds.tips, missions: s.missions.map(m => ({ text: m.text, done: m.done, reward: m.reward })), missionCash: ds.missionCash, bonus: ds.bonus,
     popFrom: ds.popStart, popTo: s.pop, ratingFrom: ds.ratingStart, ratingTo: s.rating.avg, utang: ds.utangGiven, gosong: ds.gosong,
-    saldo: s.saldo, bestCombo: s.combo.best, teaser: s.mode === 'bebas' ? '' : ((s.babak || 1) >= 2 ? D.TEASERS2 : D.TEASERS)[s.day] || '',
+    saldo: s.saldo, bestCombo: s.combo.best, teaser: s.mode === 'bebas' ? '' : D.perBabak(D.SCRIPTS, s.babak).teaser[s.day] || '',
     stars, crit, prevStars, newProfitRec, newServedRec, babak: s.babak || 1, kios: ds.kios, bor: s.borongan ? { id: s.borongan.id, status: s.borongan.status } : null,
     ojekDone: ds.ojekDone, ojekFail: ds.ojekFail,
   };
+  if (is24(s)) { s.lastSummary.larut = ds.larut || 0; s.lastSummary.capek = pegawai(s).filter(id => lelah(s, id)).map(id => D.STAFF[id].name); }
   s.customers = []; s.ojek.offers = []; s.cat = null;
   s.dayStats = null;
   const G0 = goal(s);
@@ -1481,7 +1628,8 @@ export function startBabak(s, n) {
   for (const k of D.KIOS_CAP) s.cap[k] = Math.max(s.cap[k] || 0, D.START_CAP[k]);
   for (const k in (B.startInv || {})) addStock(s, k, B.startInv[k], D.INGREDIENTS[k].base / D.INGREDIENTS[k].pack);
   s.kitchen = freshKitchen(s);
-  s.rival = { open: false, choice: null };
+  s.rival = n >= 3 ? { open: true, choice: s.rival?.choice || null } : { open: false, choice: null };
+  if (n >= 3) { s.tenaga = {}; s.jadwal = {}; siapkanJadwal(s); jadwalOtomatis(s); }
   s.combo = { n: 0, last: -99, best: 0 };
   s.pop = clamp(s.pop + 6, D.DEMAND.popMin, D.DEMAND.popMax);
   s.tut.kios = false;
@@ -1515,12 +1663,24 @@ export function newRekam(babak) {
   presetDay(s, { ...D.CHALLENGE_BASE, pop: 85, upgrades: ['panci2', 'termos', 'wajan', 'bangku', 'etalase', 'papan', 'terpal', 'speaker'] });
   if (babak >= 2) { s.babak = 2; CUR = 2; s.cap.seats = 8; for (const k of D.KIOS_CAP) s.cap[k] = D.START_CAP[k]; for (const k in D.BABAKS[2].startInv) addStock(s, k, D.BABAKS[2].startInv[k] * 3, 1000); s.kitchen = freshKitchen(s); s.rival = { open: true, choice: 'klasik' }; }
   else CUR = 1;
-  s.day = 8; setupMorning(s); s.weather = 'cerah'; s.event = null; s.borongan = null;
+  if (babak >= 3) { s.babak = 3; CUR = 3; for (const id of ['neon', 'tvKios', 'proyektor', 'cctv', 'colokan', 'mesinKopi']) s.upgrades[id] = true; }
+  s.day = 8; setupMorning(s); s.weather = 'cerah'; s.event = babak >= 3 ? 'final' : null; s.borongan = null;
   for (const k in s.inv) if (k !== 'gas') s.inv[k] = Math.max(s.inv[k], 40); s.inv.gas = 300;
   s.recipes.kopiJahe = true; s.recipes.miSetan = true;
-  openShop(s); s.minute = 975; s.guide = null;
+  openShop(s); s.minute = babak >= 3 ? 1335 : 975; s.guide = null;
   const ph = currentPhase(s); for (let i = 0; i < 4; i++) spawnCustomer(s, ph, false);   // langsung ramai sejak detik pertama
   s.dayStats.lastArrival = 0;
+  return s;
+}
+
+// ---------- Simpanan versi lama: lengkapi isian yang belum ada ----------
+export function migrasi(s) {
+  if (!s || typeof s !== 'object') return s;
+  s.prices ||= {}; s.inv ||= {}; s.invCost ||= {}; s.batches ||= {}; s.upgrades ||= {}; s.recipes ||= {}; s.regulars ||= {}; s.kttSeen ||= {}; s.codesUsed ||= [];
+  for (const k in D.MENU) if (typeof s.prices[k] !== 'number') s.prices[k] = D.MENU[k].price;
+  for (const k in D.RECIPES) if (typeof s.prices[k] !== 'number') s.prices[k] = D.RECIPES[k].price;
+  for (const k in D.INGREDIENTS) { if (typeof s.inv[k] !== 'number') s.inv[k] = 0; if (typeof s.invCost[k] !== 'number') s.invCost[k] = D.INGREDIENTS[k].base / D.INGREDIENTS[k].pack; }
+  if (is24(s)) siapkanJadwal(s);
   return s;
 }
 
