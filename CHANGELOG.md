@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.5.2 — 23 Desember 2026
+- Pemain lama langsung mendapat versi baru: file game selalu dicek ke server dulu, jadi file lama dan baru tidak tercampur setelah rilis. Main tanpa internet tetap bisa.
+
 ## v1.5.1 — 23 Desember 2026
 - Hadiah silang baru tampil setelah Bertahan Sampai Gajian versi 1.5 tayang, supaya pemain tidak mendapat kode yang belum dikenal.
 
