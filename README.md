@@ -3,7 +3,7 @@
 Game simulator warkop 2D untuk HP (web, bisa dipasang sebagai aplikasi/PWA). Kamu anak kos yang membuka warkop kecil di teras. Rebus mi, goreng bakwan, seduh kopi, layani pembeli, belanja di pasar subuh, dan kumpulkan **Rp1.000.000 dalam 14 hari** untuk menyewa kios di ujung gang.
 
 - **Babak 1 · Teras Kos:** target Rp1.000.000 dalam 14 hari.
-- **Babak 2 · Kios Depan Gang:** kios di jalan raya, 8 kursi, dapur kios (nasi telur, roti bakar, es campur), Sari si barista, dan Kafe Senja di seberang jalan. Target Rp2.200.000 dalam 14 hari untuk membuka warkop 24 jam (Babak 3, segera).
+- **Babak 2 · Kios Depan Gang:** kios di jalan raya, 8 kursi, dapur kios (nasi telur, roti bakar, es campur), Sari si barista, dan Kafe Senja di seberang jalan. Target Rp2.200.000 dalam 14 hari untuk membuka warkop 24 jam.
 - **Babak 3 · Buka 24 Jam:** hari berjalan dari jam 6 pagi sampai jam 5 subuh, pembeli tengah malam (satpam, perawat, sopir truk), pegawai bergiliran tiga shift, dua resep baru, dan malam final bola. Target Rp4.500.000 dalam 14 hari. Babak 4 "Cabang Kedua" baru berupa tulisan "Segera".
 - **Mode Bebas** (terbuka setelah menamatkan babak), **bintang 1-3 per hari**, rekor pribadi, dan **ulang hari** dari menu *Catatan Hari*. Ulang hari tidak mengubah saldo permainan utama.
 
@@ -27,6 +27,8 @@ Situs statis murni: tidak perlu build, tidak perlu server. Cukup GitHub Pages.
 | `js/render.js`, `js/art.js` | Semua gambar (digambar dengan kode) |
 | `js/audio.js` | Semua suara & musik (Web Audio) |
 | `js/ui.js`, `js/main.js` | Layar pasar, kelola, ringkasan, simpan otomatis |
+| `js/ekstra.js` | Rasa main, cadangan, hari beruntun, buku koleksi, jadwal pegawai |
+| `js/simpanan.js` | Kode cadangan simpanan |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Mode offline & ikon aplikasi |
 | `tools/` | Alat uji (simulasi 14 hari, halaman pratinjau gambar) |
 
