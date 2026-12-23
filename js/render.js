@@ -3,7 +3,7 @@
 // ============================================================
 import * as G from './game.js';
 import * as D from './data.js';
-import { rr, ellipse, shade, drawPerson, drawCat, drawCatNap, drawDish, drawBowl, drawGorengan, drawGlass, drawSteam, drawIngredient, resolveLook, PAL, drawNasiTelur, drawRoti, drawEsCampur } from './art.js';
+import { rr, ellipse, shade, drawPerson, drawCat, drawCatNap, drawDish, drawBowl, drawGorengan, drawGlass, drawSteam, drawIngredient, resolveLook, PAL, drawNasiTelur, drawRoti, drawEsCampur, drawHoki } from './art.js';
 
 export const W = 400;
 export const KH = 350;
@@ -156,7 +156,7 @@ export class Renderer {
       case 'leaveAngry': { const c = s.customers.find(c => c.id === e.cid); if (c) { const p = this.custPos(s, c); const g = SC(p.x, p.y - 90); this.floatText(g.x, g.y, e.ojek ? 'Pesanan batal!' : 'Lama banget!', '#ff6b6b', 15); } this.shake = 0.25; break; }
       case 'say': {
         if (e.cid === 'cat') { const g = SC(330, this.counterY - 60); this.floatText(g.x, g.y, e.text, '#fff', 12, 1.8); break; }
-        const c = s.customers.find(c => c.id === e.cid); if (c) { c._say = e.text; c._sayT = 2.6; }
+        const c = s.customers.find(c => c.id === e.cid); if (c) { c._say = e.text; c._sayT = Math.min(5, Math.max(2.6, e.text.length * 0.065)); }
         break;
       }
       case 'lost': {
@@ -164,6 +164,8 @@ export class Renderer {
         const g = SC(e.why === 'penuh' ? 60 : 340, this.streetY - 40); this.floatText(g.x, g.y, txt, '#ffd0d0', 12, 1.6);
         break;
       }
+      case 'gol': { this.golT = 3.4; this.confetti(); const g = SC(W / 2, this.SH * 0.4); this.floatText(g.x, g.y, 'GOOOL!', '#ffe066', 30, 2); break; }
+      case 'cerita': this.confetti(); break;
       case 'nope': { const g = this.K(W / 2, this.SH + 12); this.floatText(g.x, g.y, e.msg, '#ffcdd2', 13, 1.4); break; }
       case 'catFed': { const g = SC(330, this.counterY - 40); this.burst(g.x, g.y, 16, { col: '#ff9ec7', size: 3, kind: 'heart' }); this.floatText(g.x, g.y - 40, 'Pak RT senang! Tip berlipat', '#ffd1e8', 13, 2); break; }
       case 'recipe': case 'upgrade': case 'borDone': this.confetti(); break;
@@ -182,7 +184,8 @@ export class Renderer {
 
   // ---------------- Gambar utama ----------------
   draw(s, dt) {
-    this.t += dt;
+    this.t += dt; this.dt = dt;
+    if (this.golT > 0) this.golT -= dt;
     const ctx = this.ctx;
     this.setBabak(s.babak || 1);
     this.regions = [];
@@ -233,10 +236,10 @@ export class Renderer {
         return { o, d, st: st || 'belum', steps };
       }
       if (d.st === 'nt') {
-        let it = take(pool.plates, x => x.p.cabai === d.cabai);
+        let it = take(pool.plates, x => G.ntKey(x.p.cabai, x.p.kornet) === o.k);
         if (it) return { o, d, st: 'siap', steps: [] };
-        it = take(pool.plates, x => x.p.cabai < d.cabai); const tf = it ? null : take(pool.teflon, () => true);
-        const steps = [['Telur', !!(it || tf)], ['Nasi', !!it]]; if (d.cabai) steps.push(['Sambal', false]);
+        it = d.cabai || d.kornet ? take(pool.plates, x => !x.p.cabai && !x.p.kornet) : null; const tf = it ? null : take(pool.teflon, () => true);
+        const steps = [['Telur', !!(it || tf)], ['Nasi', !!it]]; if (d.cabai) steps.push(['Sambal', false]); if (d.kornet) steps.push(['Kornet', false]);
         return { o, d, st: it || tf ? 'proses' : 'belum', steps };
       }
       if (d.st === 'rb') {
@@ -318,12 +321,12 @@ export class Renderer {
     if (r < 0.3) { ctx.save(); ctx.globalAlpha = 0.4 + Math.sin(this.t * 10) * 0.3; ctx.strokeStyle = '#e53935'; ctx.lineWidth = 2; rr(ctx, -w / 2, 0, w, h, 4); ctx.stroke(); ctx.restore(); }
     let yy = 25;
     if (c.st === 'ask') {
-      ctx.fillStyle = '#e65100'; ctx.font = '800 9px system-ui'; ctx.textAlign = 'left'; ctx.fillText(c.ask === 'utang' ? 'Mau ngutang? Ketuk orangnya' : 'Mau nawar? Ketuk orangnya', -w / 2 + 5, yy + 8); yy += 14;
+      ctx.fillStyle = '#e65100'; ctx.font = '800 9px system-ui'; ctx.textAlign = 'left'; ctx.fillText(fitText(ctx, c.ask === 'utang' ? 'Mau ngutang? Ketuk orangnya' : 'Mau nawar? Ketuk orangnya', w - 9), -w / 2 + 5, yy + 8); yy += 14;
     }
     for (let i = 0; i < tk.items.length; i++) {
       const it = tk.items[i];
       const rowH = it.steps.length ? 24 : 15;
-      if (yy + rowH > h - 2) { ctx.fillStyle = '#8d6e63'; ctx.font = '800 8.5px system-ui'; ctx.textAlign = 'left'; ctx.fillText(`+${tk.items.length - i} menu lagi`, -w / 2 + 5, h - 4); break; }
+      if (yy + rowH > h - (i < tk.items.length - 1 ? 11 : 2)) { ctx.fillStyle = '#8d6e63'; ctx.font = '800 8.5px system-ui'; ctx.textAlign = 'left'; ctx.fillText(`+${tk.items.length - i} menu lagi`, -w / 2 + 5, h - 4); break; }
       ctx.globalAlpha = it.st === 'done' ? 0.45 : 1;
       drawDish(ctx, it.o.k, -w / 2 + 11, yy + 9, 0.34, { steam: false });
       ctx.fillStyle = '#3e2723'; ctx.font = '800 8.6px system-ui'; ctx.textAlign = 'left';
@@ -372,19 +375,20 @@ export class Renderer {
     const K = [
       [300, '#1c2550', '#3d3f7a'], [360, '#ff9a76', '#ffd3a1'], [420, '#8fd0f5', '#ffe9c4'], [600, '#5bb8f0', '#c9ecff'],
       [900, '#5bb8f0', '#d4f0ff'], [1020, '#f7a35c', '#ffd57e'], [1110, '#7a4f9a', '#ff8f6b'], [1180, '#24305e', '#5b4a8a'], [1330, '#121a3a', '#2a2f60'],
+      [1620, '#121a3a', '#2a2f60'], [1690, '#2a3468', '#6b5a8c'], [1740, '#5a5f9a', '#f0a07c'],
     ];
     let a = K[0], b = K[K.length - 1];
     for (let i = 0; i < K.length - 1; i++) if (m >= K[i][0] && m <= K[i + 1][0]) { a = K[i]; b = K[i + 1]; break; }
     const q = (m - a[0]) / Math.max(1, b[0] - a[0]);
     return [lerpHex(a[1], b[1], q), lerpHex(a[2], b[2], q)];
   }
-  nightness(m) { if (m < 360) return 1; if (m < 420) return 1 - (m - 360) / 60; if (m < 1080) return 0; if (m < 1190) return (m - 1080) / 110; return 1; }
+  nightness(m) { if (m < 360) return 1; if (m < 420) return 1 - (m - 360) / 60; if (m < 1080) return 0; if (m < 1190) return (m - 1080) / 110; if (m > 1650) return 1 - (m - 1650) / 90 * 0.4; return 1; }
 
   drawScene(s, dt) {
     const ctx = this.ctx, SH = this.SH;
-    const m = s.phase === 'buka' || s.phase === 'tutup' ? s.minute : s.phase === 'pasar' ? 345 : 1300;
+    const m = s.phase === 'buka' || s.phase === 'tutup' ? s.minute : s.phase === 'pasar' ? 345 : G.is24(s) ? 1735 : 1300;
     const wet = s.weather === 'hujan' || s.weather === 'hujanDeras';
-    const night = this.nightness(m) * (s.event === 'matiLampu' && m > 1080 ? 1.15 : 1);
+    const night = this.nightness(m) * (G.padam(s) && m > 1080 ? 1.15 : 1);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, SH); ctx.clip();
     // langit
@@ -449,13 +453,14 @@ export class Renderer {
     // borongan
     if (s.borongan && s.borongan.status === 'aktif') this.drawCrate(s);
     // malam & cahaya
-    if (night > 0.02) {
+    if (night > 0.02 && G.is24(s)) this.cahayaMalam(s, night, G.padam(s) && m >= 1080);
+    else if (night > 0.02) {
       ctx.globalCompositeOperation = 'multiply';
       ctx.fillStyle = `rgba(${lerp(255, 70, night)},${lerp(255, 80, night)},${lerp(255, 150, night)},1)`;
       ctx.fillRect(0, 0, W, SH);
       ctx.globalCompositeOperation = 'lighter';
-      const lampOn = !(s.event === 'matiLampu' && m >= 1080);
-      const bulbs = lampOn ? (s.upgrades.terpal ? [[W / 2, SH * 0.2, 170], [70, SH * 0.2, 90], [330, SH * 0.2, 90]] : [[W / 2, SH * 0.18, 150]]) : [[W / 2 + 60, this.counterY - 10, 70]];
+      const lampOn = !(G.padam(s) && m >= 1080);
+      const bulbs = lampOn ? (s.upgrades.terpal || s.upgrades.cctv ? [[W / 2, SH * 0.2, s.upgrades.cctv ? 210 : 170], [70, SH * 0.2, 90], [330, SH * 0.2, 90]] : [[W / 2, SH * 0.18, 150]]) : [[W / 2 + 60, this.counterY - 10, 70]];
       for (const [bx, by, r] of bulbs) {
         const rg = ctx.createRadialGradient(bx, by, 4, bx, by + 50, r * 1.6);
         const a = 0.35 * night * (lampOn ? 1 : 0.8 + Math.sin(this.t * 13) * 0.08);
@@ -473,9 +478,29 @@ export class Renderer {
     if (s.weather === 'panas' && night < 0.3) { ctx.fillStyle = 'rgba(255,200,120,.08)'; ctx.fillRect(0, 0, W, SH); }
     // gelembung pesanan (di atas segalanya)
     for (const { c, p } of cs) this.drawBubble(s, c, p);
+    // ucapan pelanggan paling atas, supaya ceritanya selalu terbaca
+    for (const { c, p } of cs) if (c._sayT > 0 && c._say) this.speech(p.x, p.y - 98 * p.s - (c.st === 'order' ? 54 + (s.cap.seats >= 4 && c.seat != null && c.seat % 2 ? 30 : 0) : 2), c._say);
     ctx.restore();
   }
 
+  // Babak 3: jalan di luar gelap, bagian dalam warkop tetap terang dan hangat (malam di babak ini panjang)
+  cahayaMalam(s, night, padam) {
+    const ctx = this.ctx, SH = this.SH, py = this.streetY + 10, terang = padam ? 0.6 + Math.sin(this.t * 11) * 0.012 : s.upgrades.cctv ? 1 : 0.86;   // padam: tinggal cahaya lilin
+    ctx.save(); ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = `rgb(${lerp(255, 78, night) | 0},${lerp(255, 88, night) | 0},${lerp(255, 158, night) | 0})`; ctx.fillRect(0, 0, W, py - 14);
+    const g = ctx.createLinearGradient(0, py - 14, 0, SH), dl = (a) => `rgb(${lerp(255, a[0] * terang, night) | 0},${lerp(255, a[1] * terang, night) | 0},${lerp(255, a[2] * terang, night) | 0})`;
+    g.addColorStop(0, `rgb(${lerp(255, 78, night) | 0},${lerp(255, 88, night) | 0},${lerp(255, 158, night) | 0})`); g.addColorStop(0.16, dl([196, 176, 176])); g.addColorStop(0.5, dl([255, 236, 208])); g.addColorStop(1, dl([246, 222, 192]));
+    ctx.fillStyle = g; ctx.fillRect(0, py - 14, W, SH - py + 14);
+    ctx.globalCompositeOperation = 'lighter';
+    const r = ctx.createRadialGradient(W / 2, this.counterY - 50, 10, W / 2, this.counterY - 40, 230); r.addColorStop(0, `rgba(255,190,110,${0.16 * night})`); r.addColorStop(1, 'rgba(255,170,90,0)'); ctx.fillStyle = r; ctx.fillRect(0, py - 60, W, SH - py + 60);
+    if (padam) { ctx.restore(); return; }
+    // jendela ruko yang masih menyala dan cahaya klinik 24 jam
+    const base = this.streetY - 26;
+    for (const [wx, wy, ww, wh, i] of this.windows || []) { if ((i * 5) % 7 > 1) continue; ctx.fillStyle = `rgba(190,140,60,${0.7 * night})`; ctx.fillRect(wx, wy, ww, wh); }
+    ctx.fillStyle = `rgba(120,165,150,${0.6 * night})`; ctx.fillRect(227, base - 29, 52, 28); ctx.fillStyle = `rgba(40,110,95,${0.5 * night})`; ctx.fillRect(224, base - 44, 58, 11);
+    const kg = ctx.createRadialGradient(253, base - 24, 4, 253, base - 18, 58); kg.addColorStop(0, `rgba(110,190,170,${0.3 * night})`); kg.addColorStop(1, 'rgba(110,190,170,0)'); ctx.fillStyle = kg; ctx.fillRect(193, base - 78, 120, 110);
+    ctx.restore();
+  }
   cloud(x, y, s, col) {
     const ctx = this.ctx; ctx.fillStyle = col;
     ctx.beginPath(); ctx.ellipse(x, y, 26 * s, 11 * s, 0, 0, Math.PI * 2); ctx.ellipse(x + 18 * s, y - 6 * s, 18 * s, 13 * s, 0, 0, Math.PI * 2); ctx.ellipse(x - 16 * s, y - 3 * s, 14 * s, 10 * s, 0, 0, Math.PI * 2); ctx.fill();
@@ -484,20 +509,21 @@ export class Renderer {
   drawBackdrop(s, night) {
     const SH = this.SH;
     const rivalOpen = !!(s.rival && s.rival.open);
-    const key = `${SH}|${this.dpr}|${s.ended === 'menang'}|${!!this.b2}|${rivalOpen}`;
+    const key = `${SH}|${this.dpr}|${s.ended === 'menang'}|${!!this.b2}|${rivalOpen}|${G.is24(s)}`;
     if (this.bgKey !== key) {
       this.bgKey = key;
       const c = document.createElement('canvas'); c.width = Math.round(W * this.dpr); c.height = Math.round(SH * this.dpr);
       const x = c.getContext('2d'); x.scale(this.dpr, this.dpr);
-      this.windows = this.b2 ? paintBackdropKios(x, SH, this.streetY, rivalOpen) : paintBackdrop(x, SH, this.streetY, s.ended === 'menang');
+      this.windows = this.b2 ? paintBackdropKios(x, SH, this.streetY, rivalOpen, G.is24(s)) : paintBackdrop(x, SH, this.streetY, s.ended === 'menang');
       this.bg = c;
     }
     const ctx = this.ctx;
     ctx.drawImage(this.bg, 0, 0, W, SH);
     if (this.b2) {
       // lampu Kafe Senja & antrean kecil di depannya
-      const ky = this.streetY - 4;
-      if (rivalOpen) {
+      const ky = this.streetY - 4, malam24 = G.is24(s) && s.phase !== 'pasar' && (s.minute >= 1260 || s.phase !== 'buka');
+      if (malam24) this.drawJalanMalam(s, night, rivalOpen);
+      else if (rivalOpen) {
         for (let i = 0; i < 9; i++) ellipse(ctx, 300 + i * 11, ky - 98 + Math.sin(i / 8 * Math.PI) * 6, 2, 2.2, night > 0.2 ? ['#ffe082', '#ffab91', '#fff59d'][i % 3] : '#eee');
         if (s.phase === 'buka' && night < 0.9) for (let i = 0; i < (s.event === 'kafePromo' ? 4 : 2); i++) drawPerson(ctx, { seed: 900 + i, outfit: i % 2 ? 'kantoran' : 'mahasiswa', female: !!(i % 2), skin: (i * 2) % 6, face: 0, hair: i % 2 ? 'kerudung' : 'pendek', hairCol: 0, kerudungCol: i, clothCol: i + 2 }, 318 + i * 14, ky - 22, 0.32, { pose: 'stand', t: this.t + i });
       }
@@ -520,9 +546,17 @@ export class Renderer {
     ctx.fillText(s.ended === 'menang' ? 'MAMPIR DULU! 2' : 'KIOS DISEWAKAN', 353, ky - 57);
   }
 
+  // Babak 3 lewat jam 9 malam: ruko dan Kafe Senja tutup, klinik 24 jam menyala
+  drawJalanMalam(s, night, rivalOpen) {
+    const ctx = this.ctx, base = this.streetY - 26;
+    if (rivalOpen) {
+      ctx.fillStyle = 'rgba(24,28,40,.72)'; ctx.fillRect(296, base - 62, 102, 58);
+      ctx.save(); ctx.translate(347, base - 36); ctx.rotate(-0.06); ctx.fillStyle = '#fff8e7'; rr(ctx, -19, -7, 38, 14, 3); ctx.fill(); ctx.fillStyle = '#b71c1c'; ctx.font = '900 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('TUTUP', 0, 3.4); ctx.restore();
+    }
+  }
   drawStreetLife(s, dt, m) {
     const ctx = this.ctx, sy = this.streetY;
-    const busy = (s.phase === 'buka') ? 1 : 0.4;
+    const busy = (s.phase === 'buka') ? (m > 1380 ? 0.45 : 1) : 0.4;
     if (this.lite) { this.passers = []; this.bikes = []; return; }
     if (Math.random() < dt * 0.35 * busy && this.passers.length < 4) this.passers.push({ x: Math.random() < 0.5 ? -20 : W + 20, dir: 0, look: randLook(), t: 0, sp: 22 + Math.random() * 14 });
     const bb = this.b2 ? 3 : 1;
@@ -629,6 +663,8 @@ export class Renderer {
     }
     // radio
     if (s.upgrades.speaker) { ctx.fillStyle = '#5d4037'; rr(ctx, 232, y - 18, 30, 18, 3); ctx.fill(); ellipse(ctx, 241, y - 9, 5, 5, '#222'); ctx.fillStyle = '#ffcc80'; ctx.fillRect(250, y - 14, 9, 4); if (s.phase === 'buka') { ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = '12px system-ui'; const q = (this.t * 0.6) % 1; ctx.globalAlpha = 1 - q; ctx.fillText('♪', 262 + q * 8, y - 20 - q * 22); ctx.globalAlpha = 1; } }
+    // pajangan Kucing Hoki (hadiah 7 hari beruntun)
+    if (this.hoki) drawHoki(ctx, 371, y + 1, 0.72, this.t);
     // colokan & wifi
     if (s.upgrades.colokan) { ctx.fillStyle = '#fff'; rr(ctx, 304, y - 8, 30, 8, 2); ctx.fill(); ctx.fillStyle = '#1e88e5'; rr(ctx, 318, y - 34, 26, 16, 3); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 7px system-ui'; ctx.textAlign = 'center'; ctx.fillText('WiFi', 331, y - 23); }
   }
@@ -640,7 +676,7 @@ export class Renderer {
       if (k) drawDish(ctx, k, p.x + 2, y - 2, 0.8, { t: this.t, steam: true });
     }
     if (c.st === 'lima') {
-      drawGlass(ctx, 'esTeh', null, 0.25 + 0.2 * Math.sin(this.t * 0.2), this.t);
+      if (c.tidur) { ctx.save(); ctx.translate(p.x - 16, y - 2); drawGlass(ctx, 'kopiHitam', null, 0.25, 0); ctx.restore(); return; }
       ctx.save(); ctx.translate(p.x - 16, y - 2); drawGlass(ctx, 'esTeh', null, 0.2, 0); ctx.restore();
       ctx.fillStyle = '#263238'; rr(ctx, p.x + 4, y - 10, 12, 9, 2); ctx.fill(); ctx.fillStyle = '#4fc3f7'; ctx.fillRect(p.x + 5, y - 9, 10, 6);
       ctx.strokeStyle = '#eee'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x + 16, y - 5); ctx.quadraticCurveTo(p.x + 40, y + 4, p.x + 60, y + 2); ctx.stroke();
@@ -676,7 +712,7 @@ export class Renderer {
 
   drawKiosFrame(s, night) {
     const ctx = this.ctx, SH = this.SH, ay = SH * 0.12;
-    const lampOn = !(s.event === 'matiLampu' && s.minute >= 1080);
+    const lampOn = !(G.padam(s) && s.minute >= 1080);
     // pilar keramik kiri-kanan
     for (const x of [0, W - 12]) { ctx.fillStyle = '#d7ccc8'; ctx.fillRect(x, 0, 12, SH); ctx.strokeStyle = 'rgba(0,0,0,.08)'; for (let y = 0; y < SH; y += 14) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 12, y); ctx.stroke(); } }
     // kotak pintu gulung di atas
@@ -690,6 +726,13 @@ export class Renderer {
     if (neon) { ctx.shadowColor = '#ffcc33'; ctx.shadowBlur = 16 * lit; ctx.strokeStyle = lit ? '#ffe082' : '#8d6e63'; ctx.lineWidth = 1.5; rr(ctx, W / 2 - 80, ay * 0.12 + 3, 160, ay * 0.72 - 6, 5); ctx.stroke(); }
     ctx.fillStyle = neon ? (lit ? '#fff3c4' : '#ffd54a') : '#fff8e7'; ctx.textAlign = 'center'; fitFont(ctx, signName(s).toUpperCase(), 156, Math.round(ay * 0.42), '900'); ctx.fillText(signName(s).toUpperCase(), W / 2, ay * 0.62);
     ctx.restore();
+    if (G.is24(s)) {
+      const nyala = lampOn && night > 0.25, kedip = nyala ? (Math.sin(this.t * 2.1) > -0.97 ? 1 : 0.35) : 0;
+      ctx.save(); ctx.fillStyle = '#0f2a22'; const px = W / 2, py = Math.max(ay + 12, 70); ctx.fillStyle = '#5f6870'; ctx.fillRect(px - 16, ay, 2, py - ay); ctx.fillRect(px + 14, ay, 2, py - ay); ctx.fillStyle = '#0f2a22'; rr(ctx, px - 30, py, 60, 25, 6); ctx.fill();
+      ctx.shadowColor = '#4dffb8'; ctx.shadowBlur = 14 * kedip; ctx.strokeStyle = nyala ? '#7dffd0' : '#4c7a68'; ctx.lineWidth = 1.5; rr(ctx, px - 28, py + 2, 56, 21, 5); ctx.stroke();
+      ctx.fillStyle = nyala ? '#d8fff0' : '#8fc7b1'; ctx.textAlign = 'center'; ctx.font = '900 12.5px system-ui'; ctx.fillText('24 JAM', px, py + 17);
+      ctx.restore();
+    }
     // lampu TL
     for (const lx of [90, 310]) { ctx.fillStyle = lampOn && night > 0.2 ? '#fffde7' : '#eceff1'; rr(ctx, lx - 26, ay + 2, 52, 5, 2); ctx.fill(); }
     // papan menu tulis tangan di pilar kiri
@@ -713,7 +756,7 @@ export class Renderer {
     for (let x = 0, i = 0; x < W; x += 25, i++) { ctx.fillStyle = i % 2 ? cA : cB; ctx.beginPath(); ctx.moveTo(x, ay); ctx.quadraticCurveTo(x + 12.5, ay + 14 + Math.sin(this.t * 1.5 + i) * 1.5, x + 25, ay); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(0, ay - 3, W, 3);
     // lampu gantung
-    const lampOn = !(s.event === 'matiLampu' && s.minute >= 1080);
+    const lampOn = !(G.padam(s) && s.minute >= 1080);
     const bx = W / 2; ctx.strokeStyle = '#333'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx, ay); ctx.lineTo(bx, ay + 22); ctx.stroke();
     ellipse(ctx, bx, ay + 27, 6, 7, lampOn && night > 0.2 ? '#fff3c4' : '#f5f5f5');
     if (big) {
@@ -721,7 +764,7 @@ export class Renderer {
       ctx.strokeStyle = '#444'; ctx.beginPath(); ctx.moveTo(16, ay + 10); ctx.quadraticCurveTo(W / 2, ay + 32, W - 16, ay + 10); ctx.stroke();
     }
     // papan neon "KOPI" menyala malam hari
-    if (night > 0.35) { const on = s.event === 'matiLampu' && s.minute >= 1080 ? 0 : (Math.sin(this.t * 3) > -0.95 ? 1 : 0.3);
+    if (night > 0.35) { const on = G.padam(s) && s.minute >= 1080 ? 0 : (Math.sin(this.t * 3) > -0.95 ? 1 : 0.3);
       ctx.save(); ctx.translate(62, ay + 44); ctx.rotate(-0.05); ctx.fillStyle = 'rgba(20,10,30,.7)'; rr(ctx, -26, -11, 52, 22, 6); ctx.fill();
       ctx.shadowColor = '#ff4fa3'; ctx.shadowBlur = 14 * on; ctx.strokeStyle = on ? '#ff6fb5' : '#6a3a55'; ctx.lineWidth = 1.5; rr(ctx, -24, -9, 48, 18, 5); ctx.stroke();
       ctx.fillStyle = on ? '#ffe3f1' : '#6a3a55'; ctx.font = '900 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('KOPI', 0, 4.5); ctx.restore(); }
@@ -738,13 +781,15 @@ export class Renderer {
 
   // TV kecil di warung: sesekali menayangkan "Kos Tanggal Tua" (promosi halus, tidak saat jam sibuk)
   drawTV(s) {
-    const ctx = this.ctx, x = 314, y = this.SH * 0.1 + 34, w = 62, h = 40;
+    const besar = !!s.upgrades.proyektor && G.is24(s);
+    const ctx = this.ctx, x = besar ? 296 : 314, y = this.SH * 0.1 + 34, w = besar ? 88 : 62, h = besar ? 54 : 40;
     const ph = G.currentPhase(s);
-    const showing = (s.phase === 'buka' && ph && !ph.rush) || s.phase === 'pasar';
+    const showing = ((s.phase === 'buka' && ph && !ph.rush) || s.phase === 'pasar') && !(s.phase === 'buka' && G.padam(s) && s.minute >= 1080);
     ctx.save();
     ctx.fillStyle = '#555'; ctx.fillRect(x + w / 2 - 2, y - 14, 4, 14);
     ctx.fillStyle = '#222'; rr(ctx, x - 3, y - 3, w + 6, h + 6, 5); ctx.fill();
     if (!showing) { ctx.fillStyle = '#1b2430'; ctx.fillRect(x, y, w, h); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(x + 4, y + 3, 14, h - 6); ctx.restore(); return; }
+    if (s.phase === 'buka' && D.isLarut(ph.id) && s.event && D.EVENTS[s.event]?.gol) { this.drawLagaTV(s, x, y, w, h); ctx.restore(); this.reg('tv', x - 4, y - 4, w + 8, h + 8, () => this.hooks.onTV()); return; }
     const scene = Math.floor(this.t / 4) % 3;
     const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#ffcc80'); g.addColorStop(1, '#ff8a65'); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
@@ -755,6 +800,18 @@ export class Renderer {
     ctx.fillStyle = '#e53935'; ellipse(ctx, x + w - 4, y + h + 1, 1.4, 1.4, '#e53935');
     ctx.restore();
     this.reg('tv', x - 4, y - 4, w + 8, h + 8, () => this.hooks.onTV());
+  }
+  // siaran final bola di TV (Babak 3): lapangan, bola, dan skor
+  drawLagaTV(s, x, y, w, h) {
+    const ctx = this.ctx, t = this.t, n = s.dayStats?.gol || 0;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#3fa34d' : '#4cb35a'; ctx.fillRect(x + i * w / 6, y, w / 6 + 1, h); }
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h); ctx.stroke(); ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2 + 3, 7, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 8; i++) { const px = x + w * (0.12 + (i * 0.27 + Math.sin(t * 0.5 + i) * 0.1 + 1) % 0.8), py = y + h * (0.35 + ((i * 0.37) % 0.5)) + Math.cos(t * 0.8 + i * 2) * 3; ctx.fillStyle = i % 2 ? '#e53935' : '#fff'; ctx.fillRect(px - 1.5, py - 4, 3, 4); ctx.fillStyle = '#4e342e'; ctx.fillRect(px - 1, py - 6, 2, 2); }
+    ellipse(ctx, x + w * (0.5 + Math.sin(t * 0.9) * 0.36), y + h * (0.6 + Math.sin(t * 1.7) * 0.18), 1.8, 1.8, '#fff');
+    ctx.fillStyle = 'rgba(10,20,40,.85)'; ctx.fillRect(x, y, w, 9); ctx.fillStyle = '#fff'; ctx.font = '900 7px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`RT 05  ${Math.ceil(n / 2)} - ${Math.floor(n / 2)}  RT 07`, x + w / 2, y + 7);
+    if (this.golT > 0) { ctx.fillStyle = Math.sin(t * 16) > 0 ? '#ffeb3b' : '#ff7043'; ctx.fillRect(x, y + h * 0.36, w, h * 0.38); ctx.fillStyle = '#3e2723'; ctx.font = '900 13px system-ui'; ctx.fillText('GOL!', x + w / 2, y + h * 0.36 + h * 0.19 + 5); }
+    ctx.restore();
   }
   drawRain(s, dt) {
     const ctx = this.ctx, SH = this.SH;
@@ -778,23 +835,26 @@ export class Renderer {
     if (c.st === 'order' || c.st === 'ask' || c.st === 'queue') { const r = c.pat / c.patMax; mood = r < 0.3 ? 'impatient' : 'neutral'; }
     if (c.st === 'eat') mood = c.mood === 'meh' ? 'meh' : 'happy';
     if (c.st === 'leave') mood = c.mood;
+    const tidur = c.st === 'lima' && c.tidur;
+    if (tidur) mood = 'neutral';
+    if (this.golT > 0 && c.st !== 'leave' && c.st !== 'walk') mood = 'happy';
     if (c.ktt === 'pakrt') return;
     ctx.save(); ctx.globalAlpha = Math.max(0, p.a ?? 1);
     if (p.pose !== 'sit') ellipse(ctx, p.x, p.y + 34 * p.s, 14 * p.s, 3.5 * p.s, 'rgba(0,0,0,.18)');
     const shakeX = mood === 'angry' && c.st === 'leave' && c.t < 0.5 ? Math.sin(this.t * 60) * 2.5 : 0;
     const lean = mood === 'impatient' ? Math.sin(this.t * 9 + c.id) * 0.06 : null;
-    drawPerson(ctx, L, p.x + shakeX, p.y, p.s, { pose: p.pose, t: this.t + c.id, mood, eating: c.st === 'eat', helmet: c.ojek, tilt: lean ?? undefined });
+    drawPerson(ctx, L, p.x + shakeX, p.y, p.s, { pose: p.pose, t: this.t + c.id, mood, eating: c.st === 'eat', helmet: c.ojek, tilt: tidur ? 0.3 + Math.sin(this.t * 1.4) * 0.05 : lean ?? undefined, tidur });
+    if (tidur) { ctx.save(); ctx.fillStyle = '#e3f2fd'; ctx.textAlign = 'left'; for (let i = 0; i < 3; i++) { const ph = (this.t * 0.4 + i / 3) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9; ctx.font = `900 ${9 + i * 2}px system-ui`; ctx.fillText('z', p.x + 16 + ph * 12, p.y - 70 * p.s - ph * 24); } ctx.restore(); }
     if (this.hl && this.hl.id === c.id) { ctx.save(); ctx.globalAlpha = 0.5 + Math.sin(this.t * 10) * 0.3; ellipse(ctx, p.x, p.y - 40 * p.s, 34 * p.s, 50 * p.s, null, '#ffeb3b', 3); ctx.restore(); }
     ctx.restore();
     if ((c.st === 'ask' || c.st === 'lima') && p.pose === 'sit') {
       this.reg('cust' + c.id, p.x - 32, p.y - 150, 64, 150, () => c.st === 'ask' ? this.hooks.onAsk(c) : this.hooks.onLima(c));
     }
-    if (c._sayT > 0) { c._sayT -= 1 / 60; }
+    if (c._sayT > 0) { c._sayT -= this.dt || 1 / 60; }
   }
 
   drawBubble(s, c, p) {
     const ctx = this.ctx;
-    if (c._sayT > 0 && c._say) { this.speech(p.x, p.y - 100 * p.s - (c.st === 'order' ? 48 : 0), c._say); }
     if (!(c.st === 'order' || c.st === 'ask' || c.st === 'lima' || c.st === 'queue')) return;
     const by = p.y - 98 * p.s - (s.cap.seats >= 4 && c.seat != null && c.seat % 2 ? 30 : 0);
     if (c.st === 'ask') {
@@ -802,7 +862,7 @@ export class Renderer {
       this.tagBubble(p.x, by, txt, '#fff3e0', true);
       return;
     }
-    if (c.st === 'lima') { if (Math.sin(this.t * 2 + c.id) > -0.3) this.tagBubble(p.x, by + 6, '🔌 numpang ngecas', '#e3f2fd', false); return; }
+    if (c.st === 'lima') { if (Math.sin(this.t * 2 + c.id) > -0.3) this.tagBubble(p.x, by + 6, c.tidur ? '😴 ketiduran' : '🔌 numpang ngecas', '#e3f2fd', false); return; }
     if (c.st === 'queue') { this.tagBubble(p.x, by + 4, 'antre…', '#eceff1', false); return; }
     const items = c.order;
     const r = c.pat / c.patMax;
@@ -859,8 +919,8 @@ export class Renderer {
   speech(x, y, text) {
     const ctx = this.ctx; ctx.font = '600 10.5px system-ui';
     const lines = wrap(ctx, text, 150); const tw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 14, th = lines.length * 13 + 8;
-    let bx = Math.max(4, Math.min(W - tw - 4, x - tw / 2)); const by = y - th;
-    ctx.fillStyle = 'rgba(30,20,15,.82)'; rr(ctx, bx, by, tw, th, 8); ctx.fill();
+    let bx = Math.max(4, Math.min(W - tw - 4, x - tw / 2)); const by = Math.max(64, y - th);
+    ctx.fillStyle = 'rgba(30,20,15,.88)'; rr(ctx, bx, by, tw, th, 8); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; lines.forEach((l, i) => ctx.fillText(l, bx + 7, by + 14 + i * 13));
   }
 
@@ -880,9 +940,16 @@ export class Renderer {
     this.panelBar(s, px[2], y0 + 6, L);
     if (this.b2) this.panelKios(s, 4, y0 + KH - 4, L);
     this.lastLayout = L;
-    // pembantu
-    if (s.upgrades.sari && this.b2 && s.phase === 'buka') { ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(ctx, W - 110, y0 + KH - 20, 104, 14, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 8.5px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Sari menjaga bar', W - 58, y0 + KH - 10); }
-    if (s.upgrades.helper && G.currentPhase(s)?.rush && s.phase === 'buka') { ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(ctx, W / 2 - 52, H - 18, 104, 15, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Ucup sedang membantu', W / 2, H - 7.5); }
+    // pegawai yang sedang jaga
+    if (G.is24(s)) {
+      const ada = G.pegawai(s);
+      if (ada.length && s.phase === 'buka') {
+        const jaga = ada.filter(id => G.bertugas(s, id)); const txt = jaga.length ? 'Jaga: ' + jaga.map(id => D.STAFF[id].name + (G.lelah(s, id) ? ' (lelah)' : '')).join(', ') : 'Shift ini kamu jaga sendiri';
+        ctx.font = 'bold 8.5px system-ui'; const tw = ctx.measureText(txt).width + 18;
+        ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(ctx, W / 2 - tw / 2, H - 14, tw, 13, 6.5); ctx.fill(); ctx.fillStyle = jaga.some(id => G.lelah(s, id)) ? '#ffcc80' : '#fff'; ctx.textAlign = 'center'; ctx.fillText(txt, W / 2, H - 4.6);
+      }
+    } else if (s.upgrades.sari && this.b2 && s.phase === 'buka') { ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(ctx, W - 110, y0 + KH - 20, 104, 14, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 8.5px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Sari menjaga bar', W - 58, y0 + KH - 10); }
+    if (!G.is24(s) && s.upgrades.helper && G.currentPhase(s)?.rush && s.phase === 'buka') { ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(ctx, W / 2 - 52, H - 18, 104, 15, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Ucup sedang membantu', W / 2, H - 7.5); }
     // pemilih gaya mi
     if (this.stylePot != null) this.drawStylePicker(s, px[0], y0 + 6);
   }
@@ -938,7 +1005,7 @@ export class Renderer {
     ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 1; ctx.stroke();
     if (locked) { ctx.fillStyle = '#6d6455'; ctx.font = '900 18px system-ui'; ctx.textAlign = 'center'; ctx.fillText('?', 0, 2); ctx.font = '700 8.5px system-ui'; ctx.fillText(opt.lockText || 'Resep rahasia', 0, h / 2 - 6); ctx.restore(); this.reg(id, x, y, w, h, () => this.hooks.onLocked?.(opt)); return; }
     icon(ctx, 0, -6);
-    ctx.fillStyle = '#4e342e'; ctx.font = '800 9.5px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, 0, h / 2 - 6);
+    ctx.fillStyle = '#4e342e'; ctx.font = '800 9.5px system-ui'; ctx.textAlign = 'center'; if (label && ctx.measureText(label).width > w - 4) ctx.font = '800 8.5px system-ui'; ctx.fillText(label, 0, h / 2 - 6);
     if (stock != null) {
       const low = stock <= 2; const txt = String(Math.floor(stock));
       ctx.font = 'bold 9px system-ui'; const tw = Math.max(16, ctx.measureText(txt).width + 8);
@@ -992,16 +1059,22 @@ export class Renderer {
     for (let i = 0; i < npl; i++) {
       const cx = x + 4 + slotW * (nt + i) + slotW / 2; const p = k.plates[i];
       if (!p) { ctx.setLineDash([3, 3]); ellipse(ctx, cx, cy + 4, Math.min(14, slotW / 2 - 2), 5, null, 'rgba(120,90,60,.3)', 1.4); ctx.setLineDash([]); continue; }
-      const key = G.ntKey(p.cabai);
+      const key = G.ntKey(p.cabai, p.kornet), polos = !p.cabai && !p.kornet;
+      const kurang = polos && need['nt:c1'] ? 'Tambah sambal' : polos && need['nt:c0:k1'] ? 'Tambah kornet' : null;
       ctx.save(); ctx.translate(cx, cy + 4); const sc = 0.62 * this.pressScale('plate' + i); ctx.scale(sc, sc); drawNasiTelur(ctx, p, this.t + i, true); ctx.restore();
       if (need[key]) this.cue(cx - slotW / 2 + 1, cy - 14, slotW - 2, 30, '');
-      else if (anyOrder) this.warn(cx - slotW / 2 + 1, cy - 14, slotW - 2, 30, need['nt:c1'] && !p.cabai ? 'Tambah sambal' : 'Tak dipesan');
-      this.reg('plate' + i, cx - slotW / 2, cy - 18, slotW, 36, () => { if (!need[key] && anyOrder) return this.hooks.nope((need['nt:c1'] && !p.cabai ? 'Tambah sambal' : 'Belum ada yang pesan ini') + '. Tekan lama untuk buang'); this.hooks.act('servePlate', i); }, () => this.hooks.act('trashPlate', i));
+      else if (anyOrder) this.warn(cx - slotW / 2 + 1, cy - 14, slotW - 2, 30, kurang || 'Tak dipesan');
+      this.reg('plate' + i, cx - slotW / 2, cy - 18, slotW, 36, () => { if (!need[key] && anyOrder) return this.hooks.nope((kurang || 'Belum ada yang pesan ini') + '. Tekan lama untuk buang'); this.hooks.act('servePlate', i); }, () => this.hooks.act('trashPlate', i));
     }
-    const ntNeed = (need['nt:c0'] || 0) + (need['nt:c1'] || 0), ntIn = k.teflon.filter(Boolean).length + k.plates.filter(Boolean).length;
+    const ntNeed = (need['nt:c0'] || 0) + (need['nt:c1'] || 0) + (need['nt:c0:k1'] || 0), ntIn = k.teflon.filter(Boolean).length + k.plates.filter(Boolean).length;
     const by = y + h - 40, bh = 36;
-    this.sbtn(s, 'kNasi', x + 4, by, 72, bh, 'Nasi Telur', 'telur', Math.min(s.inv.nasi, s.inv.telur), () => this.hooks.act('startNasiTelur'), { col: '#fff3c4', hint: ntNeed > ntIn && k.teflon.some(t => !t) });
-    this.sbtn(s, 'kSambal', x + 78, by, 70, bh, 'Sambal', 'cabai', s.inv.cabai, () => this.hooks.act('addSambal'), { col: '#ffe0e0', hint: (need['nt:c1'] || 0) > k.plates.filter(p => p && p.cabai).length && k.plates.some(p => p && !p.cabai) });
+    const b3 = G.is24(s), wN = b3 ? 52 : 72, wS = b3 ? 44 : 70, polosAda = k.plates.some(p => p && !p.cabai && !p.kornet);
+    this.sbtn(s, 'kNasi', x + 4, by, wN, bh, 'Nasi Telur', 'telur', Math.min(s.inv.nasi, s.inv.telur), () => this.hooks.act('startNasiTelur'), { col: '#fff3c4', hint: ntNeed > ntIn && k.teflon.some(t => !t) });
+    if (b3) {
+      if (s.recipes.nasiKornet) this.sbtn(s, 'kKornet', x + 104, by, 44, bh, 'Kornet', 'kornet', s.inv.kornet, () => this.hooks.act('addKornetNasi'), { col: '#efe1d1', hint: (need['nt:c0:k1'] || 0) > k.plates.filter(p => p && p.kornet).length && polosAda });
+      else this.btn(s, 'kKornet', x + 104, by, 44, bh, '', null, null, null, { locked: true, lockText: 'Rahasia' });
+    }
+    this.sbtn(s, 'kSambal', x + 6 + wN, by, wS, bh, 'Sambal', 'cabai', s.inv.cabai, () => this.hooks.act('addSambal'), { col: '#ffe0e0', hint: (need['nt:c1'] || 0) > k.plates.filter(p => p && p.cabai).length && polosAda });
     // ---- ROTI BAKAR ----
     x = x0 + 154; w = 118;
     this.miniPanel(x, y, w, h, 'ROTI BAKAR', '#a0522d');
@@ -1218,14 +1291,14 @@ export class Renderer {
     if (s.recipes.bakwanKeju) this.btn(s, 'gKeju', x + 65, by + bh + 6, bw2, bh, 'Bakwan Keju', gi('bakwanKeju'), Math.min(s.inv.keju, s.inv.tepung), () => this.hooks.act('startGorengan', 'bakwanKeju'), { col: '#fff59d' });
     else this.btn(s, 'gKeju', x + 65, by + bh + 6, bw2, bh, '', null, null, null, { locked: true });
     // minyak
-    ctx.fillStyle = s.inv.minyak <= 5 ? '#e53935' : '#6d4c41'; ctx.font = 'bold 8.5px system-ui'; ctx.textAlign = 'right'; ctx.fillText(`minyak ${Math.floor(s.inv.minyak)}`, x + 122, wy + 40);
+    ctx.fillStyle = s.inv.minyak <= 5 ? '#ff8a80' : '#ffe0b2'; ctx.font = 'bold 8.5px system-ui'; ctx.textAlign = 'right'; ctx.fillText(`minyak ${Math.floor(s.inv.minyak)}`, x + 122, wy + 40);
   }
 
   panelBar(s, x, y, L) {
     const ctx = this.ctx, k = s.kitchen;
     this.panel(x, y, 'BAR KOPI & TEH', '#7b4a2b');
     // rak saset & termos dekor + tambahan resep
-    const adds = [['jahe', 'kopiJahe'], ['aren', 'kopiAren'], ['susu', 'tehTarik']].filter(([, r]) => s.recipes[r]);
+    const adds = Object.entries(G.ADDON_FOR).filter(([, v]) => v.some(([, r]) => s.recipes[r]));
     if (adds.length) {
       ctx.fillStyle = '#6d4c41'; ctx.font = 'bold 8.5px system-ui'; ctx.textAlign = 'left'; ctx.fillText('Tambahan resep:', x + 8, y + 34);
       adds.forEach(([a], i) => {
@@ -1429,14 +1502,14 @@ function paintBackdrop(ctx, SH, streetY, won) {
 }
 
 // latar Babak 2: jalan raya di depan mulut gang, deretan ruko, Kafe Senja di seberang
-function paintBackdropKios(ctx, SH, streetY, rivalOpen) {
+function paintBackdropKios(ctx, SH, streetY, rivalOpen, klinik) {
   const windows = [];
   const base = streetY - 26;
   const shops = [
     { x: -6, w: 78, h: 92, col: '#f3e5ab', sign: 'FOTOKOPI', sc: '#1565c0' },
     { x: 74, w: 72, h: 108, col: '#d7e8d0', sign: 'KONTER HP', sc: '#2e7d32' },
     { x: 148, w: 70, h: 98, col: '#f8d7c9', sign: 'LAUNDRY', sc: '#ad1457' },
-    { x: 220, w: 66, h: 112, col: '#dfe3ee', sign: 'APOTEK', sc: '#00897b' },
+    klinik ? { x: 220, w: 66, h: 112, col: '#eef6f5', sign: 'KLINIK 24 JAM', sc: '#00897b', klinik } : { x: 220, w: 66, h: 112, col: '#dfe3ee', sign: 'APOTEK', sc: '#00897b' },
   ];
   for (const sp of shops) {
     const top = base - sp.h;
@@ -1445,6 +1518,11 @@ function paintBackdropKios(ctx, SH, streetY, rivalOpen) {
     for (let f = 0; f < 2; f++) for (let i = 0; i < 2; i++) { const wx = sp.x + 10 + i * (sp.w - 32), wy = top + 10 + f * 26; ctx.fillStyle = '#8fb6c9'; ctx.fillRect(wx, wy, 14, 16); windows.push([wx + 1, wy + 1, 12, 14, windows.length]); }
     ctx.fillStyle = sp.sc; rr(ctx, sp.x + 4, base - 44, sp.w - 8, 11, 2); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.font = 'bold 7px system-ui'; ctx.textAlign = 'center'; ctx.fillText(sp.sign, sp.x + sp.w / 2, base - 36);
+    if (sp.klinik) { // pintu kaca & palang merah
+      ctx.fillStyle = '#cfe9e6'; ctx.fillRect(sp.x + 6, base - 30, sp.w - 12, 30); ctx.strokeStyle = '#00897b'; ctx.lineWidth = 1.5; ctx.strokeRect(sp.x + 6, base - 30, sp.w - 12, 30); ctx.beginPath(); ctx.moveTo(sp.x + sp.w / 2, base - 30); ctx.lineTo(sp.x + sp.w / 2, base); ctx.stroke();
+      ctx.fillStyle = '#fff'; ellipse(ctx, sp.x + sp.w / 2, base - 58, 9, 9, '#fff'); ctx.fillStyle = '#e53935'; ctx.fillRect(sp.x + sp.w / 2 - 6, base - 60, 12, 4); ctx.fillRect(sp.x + sp.w / 2 - 2, base - 64, 4, 12);
+      continue;
+    }
     ctx.fillStyle = '#9aa4ad'; ctx.fillRect(sp.x + 6, base - 30, sp.w - 12, 30); ctx.strokeStyle = '#7d8790'; ctx.lineWidth = 1; for (let y = base - 28; y < base; y += 4) { ctx.beginPath(); ctx.moveTo(sp.x + 6, y); ctx.lineTo(sp.x + sp.w - 6, y); ctx.stroke(); }
   }
   // Kafe Senja (atau bangunan yang sedang direnovasi)

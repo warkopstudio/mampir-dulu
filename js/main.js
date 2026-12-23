@@ -9,12 +9,17 @@ import { Audio } from './audio.js';
 import { initAnalytics, track, trackExit } from './analytics.js';
 import { setLite } from './art.js';
 import { muatSimpanan, segarkanKode } from './kode-bersama.js';
+import { buatKode, bacaKode } from './simpanan.js';
 
 const KEY = 'mampirdulu.save.v1';          // permainan utama
 const KEY_BEBAS = 'mampirdulu.bebas.v1';   // Mode Bebas (terpisah dari permainan utama)
 const KEY_SEED = 'mampirdulu.bebasSeed.v1'; // keadaan saat babak terakhir tamat (awal Mode Bebas)
 const KEY_SNAP = 'mampirdulu.snaps.v1';    // keadaan pagi tiap hari (untuk ulang hari)
 const KEY_CH = 'mampirdulu.challenge.v1';  // skor terbaik Tantangan Harian per tanggal
+const KEY_RUNTUN = 'mampirdulu.runtun.v1'; // hari beruntun Tantangan Harian
+const KEY_KOL = 'mampirdulu.koleksi.v1';   // buku koleksi (tetap ada walau mulai dari awal)
+const KEY_LAMA = 'mampirdulu.sebelumImpor.v1'; // simpanan yang diganti saat memulihkan kode
+const kemarin = (d) => { const [y, m, x] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, x - 1)).toISOString().slice(0, 10); };
 const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch (e) { return false; } };
 
@@ -72,8 +77,8 @@ class App {
     muatSimpanan(); setTimeout(() => segarkanKode(), 1500);
     const saved = lsGet(KEY);
     if (saved && saved.v === 1 && !(saved.phase === 'tamat' && saved.ended === 'kalah' && (saved.babak || 1) === 1)) {
-      this.s = saved;
-      G.syncBabak(this.s);
+      this.s = saved; G.migrasi(this.s);
+      G.syncBabak(this.s); this.catatKoleksi();
       this.applyAudioSettings();
       // titipan harian bila kembali di hari kalender baru
       const today = new Date().toDateString();
@@ -84,6 +89,7 @@ class App {
       this.s = G.newGame();
       this.ui.showTitle(false);
     }
+    this.r.hoki = this.runtunInfo().hoki;
     this.readLink();
   }
   // tautan "Tantang Teman": ?tantangan=YYYY-MM-DD&skor=N&dari=NAMA
@@ -101,6 +107,7 @@ class App {
   chBest(date) { const all = lsGet(KEY_CH) || {}; return all[date] || null; }
   startChallenge(date) {
     if (this.slot === 'main') this.save();
+    this.chMulai = this.today();
     const keep = this.s?.settings, name = this.mainName();
     this.slot = 'tantangan';
     this.s = G.newChallenge(date); if (keep) this.s.settings = keep; this.s.warkopName = name;
@@ -118,8 +125,72 @@ class App {
     all[d] = { best: isNew ? L.profit : old.best, tries: old.tries + 1, stars: Math.max(old.stars || 0, L.stars || 1) };
     for (const k of Object.keys(all).sort().slice(0, -30)) delete all[k];
     lsSet(KEY_CH, all);
+    // hari beruntun: hanya tantangan milik hari ini (atau yang dimulai sebelum tengah malam)
+    if (d === this.today() || d === this.chMulai) L.runtun = this.majuRuntun(d);
     L.chBest = all[d].best; L.chNew = isNew; L.chTries = all[d].tries;
     track('daily_challenge_finish', { date: d, id: s.challenge.id, profit: L.profit, stars: L.stars, served: L.served, best: all[d].best, tries: all[d].tries });
+  }
+  // ---------- Hari beruntun Tantangan Harian ----------
+  runtunData() {
+    const r = lsGet(KEY_RUNTUN); if (r && typeof r.n === 'number') return r;
+    // pemain lama: riwayat tantangannya ikut dihitung, paling banyak 2 hari supaya hadiah hari ke-3 tetap diraih
+    const all = lsGet(KEY_CH) || {}, t = this.today(); let d = all[t] ? t : kemarin(t), n = 0; const last = all[d] ? d : null;
+    while (all[d] && n < 2) { n++; d = kemarin(d); }
+    return { n, last, best: n, tunggu: [], hoki: false };
+  }
+  runtunInfo() { const r = this.runtunData(), t = this.today(); const hidup = r.last === t || r.last === kemarin(t); return { n: hidup ? r.n : 0, hariIni: r.last === t, hoki: !!r.hoki, tunggu: r.tunggu || [] }; }
+  majuRuntun(date) {
+    const r = this.runtunData(); if (r.last && r.last >= date) return { n: r.n, hadiah: false };
+    r.n = r.last === kemarin(date) ? r.n + 1 : 1; r.last = date; r.best = Math.max(r.best || 0, r.n);
+    const pos = (r.n - 1) % 7 + 1, H = D.RUNTUN[pos];
+    if (H) (r.tunggu ||= []).push(pos);
+    lsSet(KEY_RUNTUN, r); track('runtun_maju', { n: r.n, hadiah: !!H });
+    return { n: r.n, hadiah: !!H };
+  }
+  // hadiah beruntun masuk di Pasar Subuh permainan utama
+  ambilRuntun() {
+    const s = this.s, r = lsGet(KEY_RUNTUN);
+    if (!r || !r.tunggu || !r.tunggu.length || this.slot !== 'main' || s.phase !== 'pasar') return [];
+    const out = [];
+    for (const p of r.tunggu) { const H = D.RUNTUN[p]; if (!H) continue; s.saldo += H.cash || 0; for (const k in H.items || {}) G.addStock(s, k, H.items[k], 0); if (H.hiasan) r.hoki = true; out.push(H.text); track('runtun_hadiah', { hari: p }); }
+    r.tunggu = []; lsSet(KEY_RUNTUN, r); this.save(); this.r.hoki = !!r.hoki;
+    return out;
+  }
+  // ---------- Buku koleksi ----------
+  koleksi() { this.catatKoleksi(); const K = lsGet(KEY_KOL) || {}; return { r: K.r || {}, l: K.l || {}, k: K.k || {}, t: K.t || {} }; }
+  catatKoleksi() {
+    const s = this.s; if (!s || !['main', 'bebas'].includes(this.slot)) return;
+    const K = lsGet(KEY_KOL) || {}; const lama = JSON.stringify(K); K.r ||= {}; K.l ||= {}; K.k ||= {}; K.t ||= {};
+    for (const id in s.recipes || {}) if (s.recipes[id]) K.r[id] = 1;
+    for (const id in s.regulars || {}) { const q = s.regulars[id]; if (!q || !(q.visits > 0)) continue; const o = K.l[id] ||= { v: 0, c: 0 }; o.v = Math.max(o.v, q.visits); o.c = Math.max(o.c, q.cerita || 0); }
+    for (const id in s.kttSeen || {}) if (s.kttSeen[id]) K.k[id] = Math.max(K.k[id] || 0, +s.kttSeen[id] || 1);
+    for (const t of s.tamuKode || []) if (t && t.id) K.t[String(t.id).replace('kode_', '')] = t.name;
+    if (JSON.stringify(K) !== lama) lsSet(KEY_KOL, K);
+  }
+  // ---------- Cadangan simpanan ----------
+  kodeSimpanan() {
+    if (this.slot !== 'main') return null;
+    this.save(); const main = lsGet(KEY); if (!main) return null;
+    this.catatKoleksi();
+    return buatKode({ v: D.VERSION, t: Date.now(), d: { main, bebas: lsGet(KEY_BEBAS), seed: lsGet(KEY_SEED), ch: lsGet(KEY_CH), st: lsGet(KEY_RUNTUN), kol: lsGet(KEY_KOL) } });
+  }
+  periksaKode(t) { return bacaKode(t); }
+  simpananLama() { const x = lsGet(KEY_LAMA); return x && x.d && x.d.main ? x : null; }
+  pasangSimpanan(isi, batal) {
+    const st = this.s?.settings, d = isi.d;
+    if (this.slot === 'main') this.save();
+    const main = lsGet(KEY);
+    if (batal) { try { localStorage.removeItem(KEY_LAMA); } catch (e) { } }
+    else if (main) lsSet(KEY_LAMA, { t: Date.now(), d: { main, bebas: lsGet(KEY_BEBAS), seed: lsGet(KEY_SEED), ch: lsGet(KEY_CH), st: lsGet(KEY_RUNTUN), kol: lsGet(KEY_KOL) } });
+    for (const s of [d.main, d.bebas, d.seed]) if (s) { s.settings = { ...s.settings, ...(st || {}) }; G.migrasi(s); }
+    const pasang = (k, v) => { if (v) lsSet(k, v); else try { localStorage.removeItem(k); } catch (e) { } };
+    pasang(KEY, d.main); pasang(KEY_BEBAS, d.bebas); pasang(KEY_SEED, d.seed); pasang(KEY_CH, d.ch); pasang(KEY_RUNTUN, d.st); pasang(KEY_KOL, d.kol);
+    try { localStorage.removeItem(KEY_SNAP); } catch (e) { }
+    this.slot = 'main'; this.s = lsGet(KEY) || d.main; G.syncBabak(this.s); G.fx.length = 0; this.tut = null; this.pendingGift = false;
+    this.r.bgKey = ''; this.r.guide = null; this.r.hoki = this.runtunInfo().hoki; this.applyAudioSettings(); this.catatKoleksi();
+    if (this.s.phase === 'pasar') this.snap();
+    track('simpanan_pulih', { batal: !!batal, babak: this.s.babak || 1, day: this.s.day });
+    this.ui.showTitle(true); this.ui.toast(batal ? 'Simpanan sebelumnya sudah kembali.' : '💾 Simpanan berhasil dipulihkan!', 'good', 3);
   }
   mainName() { if (this.slot === 'main') return this.s?.warkopName || null; const m = lsGet(KEY); return m?.warkopName || this.s?.warkopName || null; }
   // ---------- Mode Rekam (untuk merekam layar reel) ----------
@@ -138,14 +209,15 @@ class App {
   endRekam() {
     document.body.classList.remove('rekam'); this.rekamHold = false; this.ui.rekamCountdown(null);
     const m = lsGet(KEY); this.slot = 'main';
-    if (m) { this.s = m; G.syncBabak(m); } else this.s = G.newGame();
+    if (m) { this.s = G.migrasi(m); G.syncBabak(m); } else this.s = G.newGame();
     this.r.bgKey = ''; this.applyAudioSettings();
     this.ui.showTitle(!!m);
   }
   rekamTick(dt) {
     const s = this.s;
     this.botT += dt; if (this.botT > 0.32) { this.botT = 0; try { this.bot.act(s, this.bot.SKILLS.jago); } catch (e) { } }
-    if (s.minute > 1140) s.minute = 1000;   // tetap di jam ramai
+    if ((s.babak || 1) >= 3) { if (s.minute > 1520) { s.minute = 1335; s.dayStats.gol = 0; } }   // larut malam saat final bola
+    else if (s.minute > 1140) s.minute = 1000;   // tetap di jam ramai
     if (s.phase === 'tutup') s.phase = 'buka';
     for (const k in s.inv) if (k !== 'gas' && s.inv[k] < 20) G.addStock(s, k, 30, 0);
     if (s.inv.gas < 100) s.inv.gas = 300;
@@ -177,7 +249,7 @@ class App {
     this.mainBack = this.slot;
     st.replay = { babak, day }; st.records = JSON.parse(JSON.stringify(this.s.records || { days: {}, bestProfit: 0, bestServed: 0 }));
     st.settings = this.s.settings; st.tut.guided = true; st.mode = 'utama';
-    this.slot = 'replay'; this.s = st; G.syncBabak(st); this.r.bgKey = '';
+    this.slot = 'replay'; this.s = G.migrasi(st); G.syncBabak(st); this.r.bgKey = '';
     track('day_replay', { babak, day });
     this.ui.showPasar();
     return true;
@@ -187,7 +259,7 @@ class App {
     const back = this.mainBack === 'bebas' ? KEY_BEBAS : KEY;
     const main = lsGet(back) || lsGet(KEY);
     this.slot = this.mainBack === 'bebas' ? 'bebas' : 'main';
-    this.s = main; G.syncBabak(main); this.r.bgKey = '';
+    this.s = G.migrasi(main); G.syncBabak(main); this.r.bgKey = '';
     if (L && main) {
       main.records ||= { days: {}, bestProfit: 0, bestServed: 0 };
       const k = `${rs.replay.babak}-${rs.replay.day}`, old = main.records.days[k] || { stars: 0, profit: -1e9 };
@@ -213,7 +285,7 @@ class App {
   retryBabak(n) {
     const all = lsGet(KEY_SNAP) || {}; const st = all[`${n}-1`]; if (!st) return false;
     st.records = this.s.records; st.settings = this.s.settings; st.babakDone = this.s.babakDone; st.unlocked = this.s.unlocked;
-    this.slot = 'main'; this.s = st; G.syncBabak(st); this.r.bgKey = '';
+    this.slot = 'main'; this.s = G.migrasi(st); G.syncBabak(st); this.r.bgKey = '';
     this.save(); track('babak_retry', { babak: n });
     this.ui.showPasar();
     return true;
@@ -239,21 +311,21 @@ class App {
     const back = this.mainBack === 'bebas' ? KEY_BEBAS : KEY;
     const st = lsGet(back) || lsGet(KEY);
     this.slot = this.mainBack === 'bebas' ? 'bebas' : 'main';
-    if (st) { this.s = st; G.syncBabak(st); }
+    if (st) { this.s = G.migrasi(st); G.syncBabak(st); }
     this.r.bgKey = '';
   }
   bebasInfo() { return { unlocked: !!lsGet(KEY_SEED), save: lsGet(KEY_BEBAS) }; }
   startBebas(fresh) {
     if (this.slot === 'main') this.save();
     let st = fresh ? null : lsGet(KEY_BEBAS);
-    if (!st) { st = lsGet(KEY_SEED); if (!st) return false; st.settings = this.s?.settings || st.settings; G.startBebas(st); }
-    this.slot = 'bebas'; this.s = st; G.syncBabak(st); this.r.bgKey = '';
+    if (!st) { st = lsGet(KEY_SEED); if (!st) return false; G.migrasi(st); st.settings = this.s?.settings || st.settings; G.startBebas(st); }
+    this.slot = 'bebas'; this.s = G.migrasi(st); G.syncBabak(st); this.r.bgKey = '';
     this.save(); track('bebas_start', { babak: st.babak || 1, day: st.day });
     this.resume();
     return true;
   }
   backToMain() {
-    if (this.slot !== 'main') { this.save(); const m = lsGet(KEY); if (m) { this.s = m; G.syncBabak(m); } this.slot = 'main'; this.r.bgKey = ''; }
+    if (this.slot !== 'main') { this.save(); const m = lsGet(KEY); if (m) { this.s = G.migrasi(m); G.syncBabak(m); } this.slot = 'main'; this.r.bgKey = ''; }
   }
   claimGift() {
     if (!this.pendingGift) return;
@@ -277,7 +349,7 @@ class App {
     this.s.lastPlayDate = new Date().toDateString();
     this.audio.play('bell');
     const ev = this.s.event && D.EVENTS[this.s.event];
-    this.ui.toast(`☀️ Warung buka! Hari ${this.s.day} · ${G.dateLabel(this.s.day)}${ev ? ' · ' + ev.name : ''}`, 'good', 2.6);
+    this.ui.toast(`☀️ ${G.is24(this.s) ? 'Warkop 24 jam' : 'Warung'} buka! Hari ${this.s.day} · ${G.dateLabel(this.s.day)}${ev ? ' · ' + ev.name : ''}`, 'good', 2.6);
     if (this.s.day === 1) this.tutorialStart();
     track('day_start', { day: this.s.day, babak: this.s.babak || 1, mode: this.s.mode || 'utama' });
     this.save();
@@ -364,6 +436,11 @@ class App {
     const T = this.tut; const k = s.kitchen;
     const tip = (id, text, dur = 3.6) => { if (T.shown[id]) return; const now = performance.now(); if (this.tipAt && now - this.tipAt < 4200) return; this.tipAt = now; T.shown[id] = true; this.ui.toast(text, '', dur); };
     const waiting = s.customers.filter(c => c.st === 'order');
+    if ((s.babak || 1) >= 3) { // tips warkop 24 jam
+      if (s.minute > 700 && !G.pegawai(s).length) tip('b3a', '👥 Hari ini panjang, sampai jam 5 pagi. Rekrut pegawai di ⚙ Kelola → Upgrade.', 4.2);
+      if (s.minute > 1322) tip('b3b', '🌙 Lewat jam 10 malam, pembelinya lain: perawat, satpam, dan sopir truk. Kafe Senja sudah tutup!', 4.4);
+      return;
+    }
     if ((s.babak || 1) >= 2) { // tips dapur kios
       const nd = waiting.flatMap(c => c.order.filter(o => !o.done).map(o => o.k));
       if (nd.some(x => x.startsWith('nt:'))) tip('kNt', '🍳 <b>Nasi Telur</b>: ketuk tombolnya, angkat telur dadar saat lingkaran hijau. Pesan pedas? Tambah <b>Sambal</b>.', 4.2);
@@ -397,6 +474,9 @@ class App {
         case 'review': this.ui.toast(`<b style="color:#17a398">OjekKu ${'★'.repeat(e.stars)}${'☆'.repeat(5 - e.stars)}</b><br>“${e.text}”`, 'review', 3.4); break;
         case 'mission': this.audio.play('fanfare'); break;
         case 'toast': this.ui.toast(e.text, 'good', 2.6); break;
+        case 'shift': this.audio.play('page'); this.ui.toast(`🔄 Ganti shift: ${D.SHIFTS[e.sh].name}. ${e.nama.length ? 'Jaga: ' + e.nama.join(', ') : 'Kamu jaga sendiri'}`, '', 2.6); break;
+        case 'gol': this.audio.play('gol'); this.vib([20, 40, 20, 40, 60]); this.ui.toast('⚽ GOL! Seisi warkop bersorak. Pembeli sabar lagi dan tip-nya naik!', 'good', 3); break;
+        case 'cerita': this.audio.play('fanfare'); this.catatKoleksi(); this.ui.toast(`🧡 Cerita ${e.name} tamat! ${e.text}`, 'good', 4.4); track('cerita_tamat', { id: e.id }); break;
         case 'borOpen': this.ui.toast(`📦 Kotak borongan ${e.name} sudah di meja. Ketuk kotaknya untuk mengisi duluan.`, 'warn', 3.6); break;
         case 'borDone': this.ui.toast(`📦 ${e.name} beres! +Rp${G.fmt(e.pay)}`, 'good', 3); break;
         case 'borFail': this.ui.toast(`📦 ${e.name} gagal. Pelanggan kecewa.`, 'warn', 3); break;
@@ -404,8 +484,8 @@ class App {
         case 'gasHabis': if (!this.gasWarned) { this.gasWarned = true; this.ui.toast('🔥 Gas habis! Ketuk tabung gas untuk beli.', 'warn', 3.5); setTimeout(() => this.gasWarned = false, 8000); } break;
         case 'egg': this.audio.play('fanfare'); this.vib([20, 40, 20]); this.ui.toast(`🐈 Pak RT terbangun dan berbisik: <b>${e.code}</b><br><small>Ketik di ⚙ Kelola → Resep → kotak kode.</small>`, 'good', 6); track('easter_egg_found', { code: e.code, first: !!e.first, day: s.day }); break;
         case 'cat': this.ui.toast('🐈 Pak RT si kucing oranye mampir. Kasih gorengan?', '', 3); this.audio.play('meow'); break;
-        case 'closing': this.ui.toast('🌙 Jam 10 malam. Layani yang tersisa, lalu tutup.', '', 3); break;
-        case 'dayEnd': { if (this.slot === 'tantangan') this.finishChallenge(); this.save(); setTimeout(() => this.ui.showSummary(), 600); this.audio.play('bell'); const L = s.lastSummary; track('day_complete', { day: L.day, babak: s.babak || 1, mode: s.mode || 'utama', stars: L.stars, saldo: Math.round(L.saldo), profit: L.profit, served: L.served, angry: L.angry }); break; }
+        case 'closing': if (G.is24(s)) { this.audio.play('kokok'); this.ui.toast('🌅 Jam 5 pagi. Layani yang tersisa, lalu tutup buku.', '', 3); } else this.ui.toast('🌙 Jam 10 malam. Layani yang tersisa, lalu tutup.', '', 3); break;
+        case 'dayEnd': { if (this.slot === 'tantangan') this.finishChallenge(); this.save(); this.catatKoleksi(); setTimeout(() => this.ui.showSummary(), 600); this.audio.play('bell'); const L = s.lastSummary; track('day_complete', { day: L.day, babak: s.babak || 1, mode: s.mode || 'utama', stars: L.stars, saldo: Math.round(L.saldo), profit: L.profit, served: L.served, angry: L.angry }); break; }
         case 'guideEnd': track(e.skipped ? 'tutorial_skip' : 'tutorial_complete', {}); if (!e.skipped) this.ui.toast('🎉 Mantap! Kamu sudah bisa. Sekarang warung dibuka penuh, pembeli mulai berdatangan.', 'good', 4); break;
         case 'arrive': this.audio.play('arrive'); break;
         case 'ojekOffer': this.vib(30); break;
@@ -438,7 +518,7 @@ class App {
       const k = s.kitchen;
       const open = s.phase === 'buka' || s.phase === 'tutup';
       const ph = s.phase === 'buka' ? G.currentPhase(s) : null;
-      const mood = (s.phase === 'tutup' || s.phase === 'ringkas' || (ph && ph.id === 'malam')) ? 'malam' : (ph && ph.rush) ? 'ramai' : 'pagi';
+      const mood = ph && D.isLarut(ph.id) ? 'larut' : (s.phase === 'tutup' || s.phase === 'ringkas' || (ph && ph.id === 'malam')) ? 'malam' : (ph && ph.rush) ? 'ramai' : 'pagi';
       this.audio.tick(dt, {
         wok: running ? k.wok.filter(Boolean).length + (k.teflon || []).filter(Boolean).length + ((k.grill || []).some(Boolean) ? 1 : 0) : 0, pots: running ? k.pots.filter(Boolean).length : 0, open,
         rain: open ? (s.weather === 'hujan' ? 0.5 : s.weather === 'hujanDeras' ? 1 : 0) : 0,

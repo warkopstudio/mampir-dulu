@@ -1,9 +1,10 @@
-# Mampir Dulu! — Simulator Warkop (v1.5.2)
+# Mampir Dulu! — Simulator Warkop (v1.6.0)
 
 Game simulator warkop 2D untuk HP (web, bisa dipasang sebagai aplikasi/PWA). Kamu anak kos yang membuka warkop kecil di teras. Rebus mi, goreng bakwan, seduh kopi, layani pembeli, belanja di pasar subuh, dan kumpulkan **Rp1.000.000 dalam 14 hari** untuk menyewa kios di ujung gang.
 
 - **Babak 1 · Teras Kos:** target Rp1.000.000 dalam 14 hari.
 - **Babak 2 · Kios Depan Gang:** kios di jalan raya, 8 kursi, dapur kios (nasi telur, roti bakar, es campur), Sari si barista, dan Kafe Senja di seberang jalan. Target Rp2.200.000 dalam 14 hari untuk membuka warkop 24 jam (Babak 3, segera).
+- **Babak 3 · Buka 24 Jam:** hari berjalan dari jam 6 pagi sampai jam 5 subuh, pembeli tengah malam (satpam, perawat, sopir truk), pegawai bergiliran tiga shift, dua resep baru, dan malam final bola. Target Rp4.500.000 dalam 14 hari. Babak 4 "Cabang Kedua" baru berupa tulisan "Segera".
 - **Mode Bebas** (terbuka setelah menamatkan babak), **bintang 1-3 per hari**, rekor pribadi, dan **ulang hari** dari menu *Catatan Hari*. Ulang hari tidak mengubah saldo permainan utama.
 
 Situs statis murni: tidak perlu build, tidak perlu server. Cukup GitHub Pages.
@@ -32,9 +33,11 @@ Situs statis murni: tidak perlu build, tidak perlu server. Cukup GitHub Pages.
 ## Menyetel babak
 Semua angka babak ada di `js/data.js`: `BABAKS` (target, lama hari, biaya harian, modal awal Babak 2), `RAMP2` (tempo Babak 2), `RIVAL` (Kafe Senja), `STARS` (target untung untuk bintang), `EVENT_SCRIPT2`, `WEATHER_SCRIPT2`, `TEASERS2`, dan bagian Babak 2 di `INGREDIENTS`, `MENU`, `RECIPES`, `UPGRADES`, `BORONGAN`. Simulasi: `node tools/sim.mjs 8 biasa x 2` (angka terakhir = babak).
 
+Babak 3 memakai `PHASES3` (jam 06.00-05.00), `RAMP3`, `EVENT_SCRIPT3`, `WEATHER_SCRIPT3`, `TEASERS3`, `SHIFTS` (jam tiap shift), `STAFF` (pegawai dan gaji per shift), dan `TENAGA` (seberapa cepat pegawai lelah). Teks dan hadiah cerita langganan ada di `REGULARS` (`cerita`, `hadiah`). Hadiah hari beruntun ada di `RUNTUN`.
+
 ## Pengaturan cepat (js/data.js → CONFIG)
 - `gaId`: tempel ID Google Analytics 4 (bentuknya `G-XXXXXXX`). Kosong = pencatat mati.
-- `feedbackUrl`: tempel tautan Google Form masukan. Kosong = tombol "Kasih Masukan" disembunyikan.
+- `links.dm`: tautan yang membuka DM Instagram langsung (bentuknya `https://ig.me/m/NAMA_AKUN`). Dipakai di baris "DM Instagram" setelah pemain menjawab pertanyaan rasa main dan di Ikuti Kami. Kosong = memakai tautan profil Instagram.
 - `links`: akun YouTube, Instagram, TikTok untuk menu "Ikuti Kami" dan TV di warung.
 - `promoDays`: hari-hari ketika satu baris "Tonton Kos Tanggal Tua" muncul di layar akhir hari.
 
@@ -46,6 +49,15 @@ Buka `js/data.js`, cari `export const CODES`, lalu tambah baris, misalnya:
 GAJIANLAGI: { type: 'cash', amount: 20000, msg: 'Bonus Rp20.000 masuk!' },
 ```
 Jenis kode: `recipe` (buka resep, `id` = nama resep), `cash` (`amount`), `item` (`item` + `q`). Kode contoh bawaan: `MAMPIRDULU` (Kopi Susu Aren Teras) dan `TANGGALTUA` (Es Teh Tarik Kos). Kode rahasia `MEONGRT` (Rp20.000) hanya didapat dari Pak RT yang tidur di meja (ketuk 5 kali); pengaturannya di `CATNAP`.
+
+Kode bertipe `tamu` yang Short-nya sudah tayang diberi `tayang: true`, supaya Buku Koleksi menampilkan slot kosongnya. Tanpa tanda itu, tamunya baru muncul di buku setelah kodenya dipakai.
+
+## Pertanyaan rasa main (v1.6)
+Baris "Gimana warkopnya?" muncul sekali per babak di akhir hari ke-3 (`RASA.mulaiHari`) dan di layar tamat atau kalah bila belum dijawab. Jawabannya tercatat di Google Analytics sebagai event `rasa_main` dengan parameter `jawaban` (seru, biasa, susah, bosan), `babak`, `day`, dan `momen`. Supaya parameter itu tampil di laporan GA4, daftarkan sekali di Admin → Definisi kustom.
+Event lain di v1.6: `ig_dm_tap`, `simpanan_salin`, `simpanan_pulih`, `runtun_maju`, `runtun_hadiah`, `cerita_tamat`, `koleksi_buka`, `jadwal_ubah`.
+
+## Cadangan simpanan (v1.6)
+Pengaturan → Cadangan simpanan membuat kode `MD1.` berisi permainan utama, Mode Bebas, skor tantangan, hari beruntun, dan koleksi (js/simpanan.js). Kode diperiksa sebelum dipakai, simpanan yang diganti disimpan dan bisa dikembalikan. Tidak ada data yang dikirim ke server.
 
 ## Kode bersama dengan Bertahan Sampai Gajian (v1.5)
 Kode dari Short Kos Tanggal Tua berlaku di dua game. Studio Kos menulis daftarnya ke `kode/daftar.json` di repo `ceritapakrt/game-kos`, dan `js/kode-bersama.js` membacanya. Di sini kode membawa tokohnya sebagai tamu warung: modal kecil saat dipakai dan tip pada kunjungan pertama. Besarnya diatur di `KODE_TAMU` (`js/data.js`), bukan di daftar. Tanpa internet, game memakai daftar terakhir yang tersimpan. Kode Short tidak berlaku di Tantangan Harian supaya skornya adil.

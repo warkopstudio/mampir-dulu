@@ -195,6 +195,7 @@ input.code { width: 100%; padding: 10px; border-radius: 10px; border: 2px solid 
 .pause-btn { pointer-events: auto; flex: none; width: 40px; border: 0; border-radius: 12px; background: var(--red); color: #fff; font-size: 13px; font-weight: 900; letter-spacing: -2px; box-shadow: var(--shadow); cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center; }
 .pause-btn:active { transform: scale(.92); }
 .hud-money { min-width: 0; }
+.hud-money b.jt { font-size: 13.5px; letter-spacing: -.5px; } .hud-money b.jt2 { font-size: 12px; letter-spacing: -.5px; }
 .hud-money b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hud-row.small { overflow: hidden; }
 .hud-row.small .chip:not(.btn) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -240,3 +241,53 @@ body.rekam #hud, body.rekam #toasts, body.rekam #ojekStack { display: none !impo
 .ticon span { font-size: 10.5px; font-weight: 800; text-shadow: 0 1px 4px rgba(0,0,0,.7); white-space: nowrap; }
 .ticon:active i { transform: translateY(3px); box-shadow: 0 1px 0 rgba(122, 36, 18, .55); }
 .title-bottom .ver { margin-top: 10px; }
+
+/* v1.6.0: rasa main, cadangan, hari beruntun, koleksi, jadwal */
+.api { font-size: 14px; font-weight: 900; opacity: .95; }
+.rasa { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 6px 2px; min-height: 40px; }
+.rasa-q { font-size: 11.5px; font-weight: 800; line-height: 1.2; opacity: .85; flex: 0 0 74px; }
+.rasa-opsi { display: flex; gap: 2px; flex: 1; justify-content: space-between; }
+.rasa button { border: 0; background: none; font-family: inherit; color: var(--brown); padding: 2px 0; width: 25%; min-height: 40px; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; }
+.rasa button i { font-style: normal; font-size: 20px; line-height: 1.1; }
+.rasa button small { font-size: 9.5px; font-weight: 800; opacity: .8; line-height: 1.05; letter-spacing: -.1px; }
+.rasa button:active { transform: scale(.9); }
+.rasa.sudah { justify-content: center; font-size: 12.5px; font-weight: 700; }
+.rasa a, .dm-line a, .kol-info a { color: #11857b; font-weight: 900; }
+.dm-line { text-align: center; font-size: 12.5px; font-weight: 700; margin: 12px 0 0; }
+.kode-simpan { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px 10px; border-radius: 10px; border: 2px solid #e0c9a8; background: #fffdf7; color: var(--brown); font: 700 12px ui-monospace, Menlo, Consolas, monospace; resize: none; word-break: break-all; user-select: text; -webkit-user-select: text; }
+.kode-pesan { font-size: 12.5px; font-weight: 800; margin-top: 8px; line-height: 1.35; }
+.kode-pesan:empty { display: none; }
+.runtun { background: linear-gradient(135deg, #fff3e0, #ffe0b2); border-radius: 14px; padding: 8px 10px; margin: 8px 0; }
+.runtun-t { font-size: 13.5px; }
+.runtun-d { display: flex; justify-content: center; gap: 6px; margin: 6px 0 4px; }
+.runtun-d i { font-style: normal; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.75); color: #a1887f; font-size: 12px; font-weight: 900; }
+.runtun-d i.on { background: #fb8c00; color: #fff; }
+.runtun-d i.hd { font-size: 15px; }
+.runtun-d i.nx { box-shadow: 0 0 0 2px #fb8c00; }
+.runtun-hasil { font-size: 12.5px; font-weight: 800; margin-top: 6px; color: #a84300; }
+.kol-h { margin: 12px 0 6px; } .kol-h small { opacity: .6; font-size: 12px; }
+.kol-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.kol { border: 2px solid transparent; background: #fff; border-radius: 12px; padding: 5px 3px; font-family: inherit; color: var(--brown); display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; text-decoration: none; min-width: 0; }
+.kol img { width: 40px; height: 40px; }
+.kol i { font-style: normal; height: 40px; display: grid; place-items: center; font-size: 22px; font-weight: 900; }
+.kol span { font-size: 9.8px; font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.kol em { font-style: normal; font-size: 8px; letter-spacing: 1px; color: #e91e63; }
+.kol.kosong { background: #f3e7d6; box-shadow: none; } .kol.kosong i { opacity: .35; } .kol.kosong span { opacity: .65; }
+.kol.lanjut { border: 2px dashed #ffb74d; } .kol.lanjut i { opacity: .7; color: #c62828; font-size: 16px; }
+.kol.on { border-color: #17a398; }
+.kol-info { background: #fff; border-radius: 12px; padding: 8px 10px; margin-top: 6px; font-size: 13px; } .kol-info p { margin: 3px 0 4px; font-size: 12.5px; }
+.kol-link { display: block; width: 100%; margin-top: 10px; background: none; border: 0; color: #11857b; font: 900 13px system-ui; cursor: pointer; padding: 6px; }
+.jadwal-r { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.capek { font-size: 12px; font-weight: 800; color: #c2560a; margin-top: 2px; }
+.peg { display: flex; gap: 10px; background: #fff; border-radius: 14px; padding: 10px; margin: 8px 0; box-shadow: 0 2px 8px rgba(120, 70, 30, .12); }
+.peg img { width: 52px; height: 52px; border-radius: 50%; background: #ffe0b2; flex: none; }
+.peg-i { flex: 1; min-width: 0; } .peg-i small { font-weight: 800; opacity: .75; }
+.tenaga { height: 15px; border-radius: 8px; background: #efe0c9; position: relative; overflow: hidden; margin: 6px 0; }
+.tenaga span { display: block; height: 100%; background: linear-gradient(90deg, #aed581, #66bb6a); }
+.tenaga.lel span { background: linear-gradient(90deg, #ffb74d, #f4511e); }
+.tenaga em { position: absolute; inset: 0; display: grid; place-items: center; font: 900 10px system-ui; color: #4e342e; }
+.shifts { display: flex; gap: 6px; }
+.shifts button { flex: 1; border: 0; border-radius: 10px; padding: 5px 0; min-height: 40px; background: #f1e7da; color: #8d7a68; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+.shifts button b { font-size: 12.5px; } .shifts button small { font-size: 10px; font-weight: 700; }
+.shifts button.on { background: var(--teal); color: #fff; } .shifts button.on small { opacity: .9; }
+.rekam-pilih .big-btn { flex: 1; font-size: 14px; padding: 12px 4px; white-space: nowrap; }

@@ -389,19 +389,19 @@ export const KIOS_TYPE_W = { kantoran: 0.75, pelajar: 1.2 };
 
 // Pelanggan tetap bernama. cerita: 4 kalimat, satu per kunjungan yang berhasil dilayani. hadiah: diberikan di akhir cerita.
 export const REGULARS = [
-  { id: 'bayu',  name: 'Mas Bayu',   type: 'ojol',      fav: ['mi:goreng:t1:c1:k0', 'dr:esTeh'],      line: 'Yang biasa ya, Bos!',
+  { id: 'bayu', rupa: { female: false, hair: 'pendek' },  name: 'Mas Bayu',   type: 'ojol',      fav: ['mi:goreng:t1:c1:k0', 'dr:esTeh'],      line: 'Yang biasa ya, Bos!',
     cerita: ['Motorku mogok melulu, Bos. Kalau rusak, siapa yang narik?', 'Uang servis kepakai bayar sekolah adik. Pelan-pelan lah.', 'Teman-teman ojol patungan buat motorku. Aku sampai bengong.', 'Motornya sehat lagi! Hari ini aku yang traktir, Bos.'],
     hadiah: { cash: 25000, text: 'Mas Bayu menyelipkan Rp25.000 di bawah gelas.' } },
-  { id: 'sinta', name: 'Mbak Sinta', type: 'pekerja',   fav: ['dr:kopiSusu', 'gr:pisang', 'gr:pisang'], line: 'Pulang shift, butuh yang manis.',
+  { id: 'sinta', rupa: { female: true, hair: 'kuncir', beard: false, mustache: false }, name: 'Mbak Sinta', type: 'pekerja',   fav: ['dr:kopiSusu', 'gr:pisang', 'gr:pisang'], line: 'Pulang shift, butuh yang manis.',
     cerita: ['Aku lagi belajar buat tes naik jabatan. Belajarnya di angkot.', 'Tadi salah hitung stok gara-gara ngantuk. Kopinya yang kuat ya.', 'Tesnya besok. Tanganku dingin, untung kopinya hangat.', 'Aku lulus! Mulai bulan depan jadi kepala regu.'],
     hadiah: { item: 'kopi', q: 10, text: 'Mbak Sinta membawakan 10 saset kopi dari koperasi pabrik.' } },
-  { id: 'rara',  name: 'Kak Rara',   type: 'mahasiswa', fav: ['mi:nyemek:t1:c0:k0', 'dr:esTeh'],     line: 'Deadline skripsi, aku butuh nyemek.',
+  { id: 'rara', rupa: { female: true, hair: 'kerudung', kerudungCol: 2, beard: false, mustache: false },  name: 'Kak Rara',   type: 'mahasiswa', fav: ['mi:nyemek:t1:c0:k0', 'dr:esTeh'],     line: 'Deadline skripsi, aku butuh nyemek.',
     cerita: ['Bab dua, revisi ketujuh. Nyemek dulu biar kuat.', 'Kata dosenku, skripsiku menarik. Itu pujian atau ancaman?', 'Besok sidang. Kalau aku pingsan, siram pakai kuah.', 'LULUS! Warungmu masuk halaman ucapan terima kasih.'],
     hadiah: { cash: 25000, text: 'Kak Rara merayakan kelulusan dan meninggalkan Rp25.000.' } },
-  { id: 'darto', name: 'Pak Darto',  type: 'pekerja',   fav: ['dr:kopiHitam', 'gr:tempe', 'gr:bakwan'], line: 'Kopi hitam, jangan manis-manis.',
+  { id: 'darto', rupa: { female: false, hair: 'uban', mustache: true, beard: false }, name: 'Pak Darto',  type: 'pekerja',   fav: ['dr:kopiHitam', 'gr:tempe', 'gr:bakwan'], line: 'Kopi hitam, jangan manis-manis.',
     cerita: ['Cucu saya minta diajari catur. Saya sudah lupa jalannya kuda.', 'Kemarin kalah dari cucu. Dia baru kelas dua.', 'Saya latihan diam-diam di sini. Jangan bilang siapa-siapa.', 'Akhirnya seri! Cucu saya yang minta foto bareng.'],
     hadiah: { cash: 25000, text: 'Pak Darto membayar lebih Rp25.000. Katanya uang kemenangan.' } },
-  { id: 'nining',name: 'Bu Nining',  type: 'ibu',       fav: ['gr:bakwan', 'gr:bakwan', 'gr:tempe', 'gr:pisang'], line: 'Bungkus ya, buat anak-anak.',
+  { id: 'nining', rupa: { female: true, hair: 'kerudung', beard: false, mustache: false },name: 'Bu Nining',  type: 'ibu',       fav: ['gr:bakwan', 'gr:bakwan', 'gr:tempe', 'gr:pisang'], line: 'Bungkus ya, buat anak-anak.',
     cerita: ['Anak-anak lomba, siapa paling cepat habiskan bakwan.', 'Si bungsu mau jualan gorengan juga. Modalnya? Utang ke saya.', 'Dia jualan depan rumah. Laku dua, yang beli bapaknya.', 'Hari ini ludes! Katanya gurunya kamu, Nak.'],
     hadiah: { item: 'telur', q: 10, text: 'Bu Nining memberi 10 butir telur dari kandang belakang.' } },
 ];

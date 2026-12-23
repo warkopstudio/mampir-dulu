@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.6.0 — 23 Desember 2026
+- **Babak 3 "Buka 24 Jam":** warung buka dari jam 6 pagi sampai jam 5 subuh. Kafe Senja tutup jam 9 malam, lalu datang satpam, perawat, dan sopir truk. Target Rp4.500.000 dalam 14 hari. Ada klinik 24 jam di seberang, papan 24 JAM, borongan malam, malam final bola dengan siaran di TV, dan pelanggan yang ketiduran.
+- **Pegawai bergiliran:** Ucup, Sari, dan Bang Jali (koki malam) dijadwalkan per shift. Terlalu lama jaga membuat mereka lelah dan lambat. Ada tombol atur otomatis.
+- **Dua resep baru** untuk pembeli malam di Dapur Coba.
+- **Pertanyaan "Gimana warkopnya?"** satu baris kecil di akhir hari ke-3, sekali jawab per babak, tercatat di Google Analytics. Sesudahnya ada tautan DM Instagram. Menggantikan tombol Kasih Masukan.
+- **Cadangan simpanan** di Pengaturan: kode untuk memindahkan permainan ke HP atau peramban lain. Diperiksa dulu, bertanya sebelum mengganti, dan bisa dibatalkan.
+- **Hari beruntun** di Tantangan Harian, dengan hadiah di hari ke-3 dan ke-7 (termasuk pajangan Kucing Hoki).
+- **Cerita langganan:** lima langganan masing-masing punya cerita empat kunjungan dan hadiah penutup.
+- **Buku Koleksi** di Catatan: resep, langganan, warga Kos Tanggal Tua, dan tamu dari Short.
+- **Perbaikan:** wajah di kotak tanya pembeli tidak lagi tertukar dengan wajah Bu Sri, wajah langganan sesuai namanya, saldo jutaan tidak terpotong di atas layar, tulisan sisa minyak terbaca, TV mati saat mati lampu, tiket panjang tidak bertumpuk, dan isi layar akhir selalu bisa digulir sampai habis.
+- Simpanan lama, semua kode, Babak 1, dan Babak 2 tetap berlaku.
+
 ## v1.5.2 — 23 Desember 2026
 - Pemain lama langsung mendapat versi baru: file game selalu dicek ke server dulu, jadi file lama dan baru tidak tercampur setelah rilis. Main tanpa internet tetap bisa.
 

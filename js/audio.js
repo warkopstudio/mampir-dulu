@@ -87,7 +87,7 @@ export class Audio {
   }
   async prerender() {
     const list = [['tap', 0.15], ['drop', 0.45], ['egg', 0.4], ['drain', 0.7], ['sprinkle', 0.3], ['sizzleIn', 0.95], ['lift', 0.25], ['pour', 1.75], ['ice', 1.7], ['stir', 0.4], ['serve', 0.25],
-      ['kaching', 0.55], ['trash', 0.4], ['nope', 0.35], ['angry', 0.5], ['ping', 0.5], ['accept', 0.3], ['box', 0.3], ['fanfare', 1.1], ['fail', 0.75], ['meow', 0.6], ['arrive', 0.15], ['bell', 0.9], ['page', 0.25], ['thunder', 3.2], ['moto', 2.3]];
+      ['kaching', 0.55], ['trash', 0.4], ['nope', 0.35], ['angry', 0.5], ['ping', 0.5], ['accept', 0.3], ['box', 0.3], ['fanfare', 1.1], ['fail', 0.75], ['meow', 0.6], ['arrive', 0.15], ['bell', 0.9], ['page', 0.25], ['thunder', 3.2], ['moto', 2.3], ['gol', 3], ['kokok', 1.6]];
     try {
       for (const [n, d] of list) await this.renderSfx(n, n, undefined, d);
       for (let i = 0; i <= 8; i++) await this.renderSfx('coin' + i, 'coin', i, 0.3);
@@ -97,7 +97,9 @@ export class Audio {
       for (const m of ['pagi', 'ramai', 'malam']) await this.renderMusic(m);
     } catch (e) { /* tetap pakai cadangan */ }
   }
-  barLen(mood) { return 4 * 60 / (mood === 'malam' ? 76 : mood === 'ramai' ? 112 : 92); }
+  // musik larut malam (Babak 3) baru dirakit saat pertama kali dibutuhkan; sebelum siap, musik malam tetap jalan
+  siapkanLarut() { if (this.larutMulai || !this.OAC || !this.musicBufs.malam) return; this.larutMulai = true; this.renderMusic('larut').catch(() => { }); }
+  barLen(mood) { return 4 * 60 / (mood === 'larut' ? 64 : mood === 'malam' ? 76 : mood === 'ramai' ? 112 : 92); }
   async renderMusic(mood) {
     if (this.musicBufs[mood]) return;
     const sr = this.ctx.sampleRate, L = this.barLen(mood) * 8, tail = 2.2;
@@ -117,6 +119,7 @@ export class Audio {
     this.musicBufs[mood] = buf;
   }
   startMusic(mood) {
+    if (mood === 'larut') { this.siapkanLarut(); if (!this.musicBufs.larut) mood = 'malam'; }
     const c = this.ctx, buf = this.musicBufs[mood]; if (!buf) return false;
     if (this.musicSrc && this.musicSrc.mood === mood) return true;
     const t = c.currentTime;
@@ -195,10 +198,10 @@ export class Audio {
     const c = this.ctx, now = c.currentTime;
     // bunyi yang sama tidak menumpuk, dan jumlah suara bersamaan dibatasi
     if (now - (this.last[key] ?? -1) < 0.04) return;
-    if (this.voices >= 12 && !['fanfare', 'kaching', 'fail', 'bell'].includes(name)) return;
+    if (this.voices >= 12 && !['fanfare', 'kaching', 'fail', 'bell', 'gol'].includes(name)) return;
     this.last[key] = now;
     const src = c.createBufferSource(); src.buffer = buf;
-    let out = ['thunder', 'moto', 'cricket'].includes(name) || key.startsWith('bird') ? this.amb : this.sfx;
+    let out = ['thunder', 'moto', 'cricket', 'gol', 'kokok'].includes(name) || key.startsWith('bird') ? this.amb : this.sfx;
     if (name === 'moto' && c.createStereoPanner) { const p = c.createStereoPanner(), d = Math.random() < 0.5 ? -1 : 1; p.pan.setValueAtTime(-d, now); p.pan.linearRampToValueAtTime(d, now + 2); p.connect(out); out = p; }
     src.connect(out); this.voices++; src.onended = () => { this.voices--; try { src.disconnect(); } catch (e) { } };
     src.start(now);
@@ -237,6 +240,11 @@ export class Audio {
       case 'thunder': this.noise(3, { type: 'lowpass', freq: 380, vol: 0.36, buf: this.brown, out: this.amb, sweep: 70, attack: 0.08 }); break;
       case 'page': this.noise(0.15, { type: 'bandpass', freq: 3200, q: 0.7, vol: 0.07, attack: 0.01 }); break;
       case 'moto': this.motor(); break;
+      // sorak penonton: derau lembut yang naik lalu turun, ditambah dua siulan jauh
+      case 'gol': this.noise(2.7, { type: 'bandpass', freq: 620, q: 0.8, vol: 0.5, attack: 0.45, buf: this.pink, sweep: 900 }); this.noise(2.4, { type: 'bandpass', freq: 1500, q: 0.9, vol: 0.18, attack: 0.55, buf: this.pink });
+        for (const [f, d] of [[1500, 0.5], [1850, 1.1]]) this.tone(f, 0.45, { vol: 0.03, attack: 0.05, slide: 1.25, delay: d }); break;
+      // ayam jantan di kejauhan
+      case 'kokok': for (const [f, d, l, sl] of [[560, 0, 0.16, 1.15], [700, 0.2, 0.14, 1.1], [760, 0.38, 0.2, 1.2], [900, 0.62, 0.7, 0.62]]) { this.tone(f, l, { type: 'triangle', vol: 0.05, attack: 0.02, slide: sl, delay: d }); this.tone(f * 2, l, { vol: 0.012, attack: 0.02, slide: sl, delay: d }); } break;
     }
   }
   motor() { // motor lewat: naik lalu turun (efek Doppler sederhana)
@@ -270,7 +278,17 @@ export class Audio {
     while (this.nextBar < until) {
       const t0 = this.nextBar; const i = this.bar++;
       const style = mood;
-      if (style === 'malam') {
+      if (style === 'larut') { // hampir kosong: piano elektrik jarang, bas panjang, tanpa tabuhan keras
+        const beat = 60 / 64, bl = beat * 4, k = i % 8;
+        const ch = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59], [53, 57, 60, 64], [55, 59, 62, 65], [52, 55, 59, 62], [57, 60, 64, 67]][k];
+        ch.forEach((m, j) => this.epiano(hz(m + (j === 0 ? 0 : 12)), t0 + j * 0.05, bl * 0.8, 0.034));
+        if (k % 2) this.epiano(hz(ch[2] + 12), t0 + beat * 2.5, beat * 1.5, 0.022);
+        this.tone(hz(ch[0] - 12), beat * 3.2, { vol: 0.12, at: t0, attack: 0.06, out: this.musDry });
+        for (const q of [1, 3]) this.noise(0.1, { type: 'bandpass', freq: 1600, q: 1.2, vol: 0.018, attack: 0.01, at: t0 + q * beat, buf: this.pink, out: this.musDry });
+        const mel = [[76, 2], [0, 1], [72, 1], [74, 3], [0, 1], [72, 1.5], [69, 0.5], [72, 2], [67, 4], [0, 2], [69, 1], [72, 1], [74, 3], [0, 1], [71, 2], [67, 2], [69, 4]];
+        if (k === 0) this.playMel(mel, t0, beat, 0.036, 'epiano');
+        this.nextBar += bl;
+      } else if (style === 'malam') {
         const beat = 60 / 76, bl = beat * 4, k = i % 8;
         const ch = [[60, 64, 67, 71], [57, 60, 64, 67], [62, 65, 69, 72], [55, 59, 62, 65], [64, 67, 71, 74], [57, 61, 64, 67], [62, 65, 69, 72], [55, 60, 62, 65]][k];
         for (const m of ch) { this.epiano(hz(m), t0, bl * 0.65, 0.04); this.epiano(hz(m), t0 + beat * 2.5, beat * 1.4, 0.026); }
@@ -323,7 +341,8 @@ export class Audio {
     this.level('boil', st.pots * 0.15);
     const tod = st.minute;
     const morning = tod < 600, evening = tod >= 960 && tod < 1180, night = tod >= 1180;
-    this.level('street', st.open ? (evening ? 0.28 : 0.18) : 0.08);
+    const larut = tod >= 1380;   // Babak 3: jalan makin lengang lewat jam 11 malam
+    this.level('street', st.open ? (evening ? 0.28 : larut ? 0.11 : 0.18) : 0.08);
     this.level('crowd', st.open ? (evening ? 0.14 : night ? 0.06 : 0.07) * (1 + st.busy * 0.6) : 0);
     this.level('rain', st.rain * 0.32, 1.5);
     this.level('rainLow', st.rain * 0.4, 1.5);
@@ -335,7 +354,7 @@ export class Audio {
       // jangkrik malam
       if (night && now > this.nextCricket) { this.nextCricket = now + (this.lite ? 2.2 : 1.0) + Math.random() * 0.6; this.play('cricket'); }
       // motor lewat
-      if (st.open && now > this.nextAmb) { this.nextAmb = now + (evening ? 3 : 5) + Math.random() * 5 + (this.lite ? 4 : 0); if (!st.rain || Math.random() < 0.4) this.play('moto'); }
+      if (st.open && now > this.nextAmb) { this.nextAmb = now + (evening ? 3 : larut ? 9 : 5) + Math.random() * 5 + (this.lite ? 4 : 0); if (!st.rain || Math.random() < 0.4) this.play('moto'); }
     }
     if (this.music && st.musicOn) {
       if (this.OAC) this.startMusic(st.mood);

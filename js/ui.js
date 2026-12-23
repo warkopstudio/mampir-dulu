@@ -5,6 +5,7 @@ import * as G from './game.js';
 import * as D from './data.js';
 import { track } from './analytics.js';
 import { segarkanKode, STATUS as KODE_STATUS } from './kode-bersama.js';
+import { Ekstra } from './ekstra.js';
 import { iconURL, resolveLook, drawDish, drawIngredient, drawBowl, drawGlass, drawGorengan, drawCat, rr, drawPerson } from './art.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -71,7 +72,7 @@ export class UI {
     set('#hClock', G.clockLabel(s.minute));
     const ph = G.currentPhase(s);
     set('#hPhase', s.phase === 'tutup' ? 'Tutup' : ph ? ph.name : '');
-    set('#hSaldo', rp(this.shownSaldo));
+    const tS = rp(this.shownSaldo), kelas = tS.length > 11 ? 'jt2' : tS.length > 9 ? 'jt' : ''; set('#hSaldo', tS); if (this.kelasSaldo !== kelas) { this.kelasSaldo = kelas; $('#hSaldo').className = kelas; }
     $('#hGoal').style.width = Math.max(2, Math.min(100, s.saldo / GL.target * 100)) + '%';
     set('#hWeather', `${WICON[s.weather]} ${D.WEATHER[s.weather].name}`);
     set('#hPop', `🔥 ${Math.round(s.pop)}`);
@@ -121,6 +122,8 @@ export class UI {
     this.overlay.innerHTML = `<div class="${cls}">${html}</div>`;
     this.modal = true; this.modalClear = clear; this.onClose = onClose;
     this.overlay.scrollTop = 0;
+    // ruang bawah mengikuti tinggi tombol yang menempel, supaya isi terakhir selalu bisa digulir sampai terlihat
+    const kaki = this.overlay.querySelector('.footer'); if (kaki && kaki.offsetHeight > 80) this.overlay.firstElementChild.style.paddingBottom = kaki.offsetHeight + 12 + 'px';
     const c = this.overlay.querySelector('.close'); if (c) c.onclick = () => this.close();
     return this.overlay.firstElementChild;
   }
@@ -142,7 +145,7 @@ export class UI {
         <div class="title-bottom">
           <div class="title-btns">
             ${hasSave ? `<button class="big-btn green pulse" data-a="cont">▶ ${this.contLabel()}</button>` : `<button class="big-btn green pulse" data-a="new">▶ Mulai</button>`}
-            <button class="big-btn teal" data-a="ch">🏆 Tantangan Harian</button>
+            <button class="big-btn teal" data-a="ch">🏆 Tantangan Harian${this.app.runtunInfo().n ? ` <small class="api">🔥${this.app.runtunInfo().n}</small>` : ''}</button>
           </div>
           <div class="title-icons">${icons.map(([a, e, l]) => `<button class="ticon" data-a="${a}" aria-label="${l}"><i>${e}</i><span>${l}</span></button>`).join('')}</div>
           <div class="ver">created by : @littlefindsbylia</div>
@@ -167,15 +170,20 @@ export class UI {
     return `Lanjutkan · Babak ${s.babak || 1} · Hari ${s.day}`;
   }
   // ---------------- Catatan hari: bintang, rekor, ulang hari ----------------
-  showRecords(back) {
+  showRecords(back, tab = 'hari') {
     const s = this.s, R = s.records || { days: {} };
     const star = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
-    const babs = [1, 2].filter(b => Object.keys(R.days).some(k => k.startsWith(b + '-')));
-    const el = this.open(`<button class="close">✕</button><h2>⭐ Catatan Hari</h2>
+    const babs = Object.keys(D.BABAKS).map(Number).filter(b => Object.keys(R.days).some(k => k.startsWith(b + '-')));
+    const H = this.app.slot === 'tantangan' ? null : this.koleksiHitung();
+    const el = this.open(`<button class="close">✕</button><h2>⭐ Catatan</h2>
+      <div class="tabs"><button data-t="hari" class="${tab === 'hari' ? 'on' : ''}">⭐ Hari</button><button data-t="koleksi" class="${tab === 'koleksi' ? 'on' : ''}">📚 Koleksi${H ? ` ${H.ada}/${H.total}` : ''}</button></div>
+      <div id="rKol" class="${tab === 'koleksi' ? '' : 'hidden'}"></div><div id="rHari" class="${tab === 'hari' ? '' : 'hidden'}">
       <p class="muted">Bintang: untung capai target harian, tak ada pembeli kabur, semua misi beres. Ulangi hari yang sudah lewat untuk memperbaiki bintangnya. Saldo permainan utama tidak berubah.</p>
       <div class="box"><div class="stat"><span>Untung harian terbaik</span><b>${rp(R.bestProfit || 0)}</b></div><div class="stat"><span>Pembeli terbanyak sehari</span><b>${R.bestServed || 0}</b></div><div class="stat"><span>Combo terbaik</span><b>x${s.totals.bestCombo}</b></div></div>
       ${babs.map(b => `<h3>Babak ${b}: ${D.BABAKS[b].name}</h3><div class="rec-grid">${Array.from({ length: D.BABAKS[b].days }, (_, i) => i + 1).map(d => { const r = R.days[`${b}-${d}`]; if (!r) return `<div class="rec-day off"><b>H${d}</b><span>-</span></div>`;
-        const can = this.app.hasSnap(b, d); return `<button class="rec-day ${r.stars === 3 ? 'gold' : ''}" data-b="${b}" data-d="${d}" ${can ? '' : 'disabled'}><b>H${d}</b><span>${star(r.stars)}</span><small>${can ? 'Ulangi' : ''}</small></button>`; }).join('')}</div>`).join('')}`, { cls: 'sheet card', onClose: back });
+        const can = this.app.hasSnap(b, d); return `<button class="rec-day ${r.stars === 3 ? 'gold' : ''}" data-b="${b}" data-d="${d}" ${can ? '' : 'disabled'}><b>H${d}</b><span>${star(r.stars)}</span><small>${can ? 'Ulangi' : ''}</small></button>`; }).join('')}</div>`).join('')}</div>`, { cls: 'sheet card', onClose: back });
+    if (tab === 'koleksi') this.koleksiTab($('#rKol', el));
+    el.querySelectorAll('.tabs [data-t]').forEach(b => b.onclick = () => { this.app.audio.play('page'); el.querySelectorAll('.tabs [data-t]').forEach(x => x.classList.toggle('on', x === b)); const kol = b.dataset.t === 'koleksi'; $('#rKol', el).classList.toggle('hidden', !kol); $('#rHari', el).classList.toggle('hidden', kol); if (kol) this.koleksiTab($('#rKol', el)); });
     el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
       if (!confirm(`Ulangi Babak ${b.dataset.b} hari ${b.dataset.d}? Permainan utama tetap aman, hanya bintang & rekor yang dicatat.`)) return;
       this.onClose = null; this.app.startReplay(+b.dataset.b, +b.dataset.d);
@@ -203,8 +211,9 @@ export class UI {
       ${this.linkBtn('youtube', '▶ Tonton di YouTube', 'red')}
       ${this.linkBtn('instagram', '📷 Instagram', 'ghost')}
       ${this.linkBtn('tiktok', '🎵 TikTok', 'ghost')}
-      <p class="muted" style="margin-top:10px">Kode rahasia game kadang diselipkan di video. Ketik di Kelola → Resep.</p>`, { cls: 'sheet card', onClose: back });
-    this.bindPromo(el, 'follow');
+      ${this.dmLine()}
+      <p class="muted" style="margin-top:6px">Kode rahasia game kadang diselipkan di video. Ketik di Kelola → Resep.</p>`, { cls: 'sheet card', onClose: back });
+    this.bindPromo(el, 'follow'); this.bindDM(el);
   }
   showTV() {
     const back = this.modal ? null : undefined;
@@ -216,20 +225,16 @@ export class UI {
     el.querySelector('[data-a="later"]').onclick = () => this.close();
     track('promo_view', { where: 'tv' });
   }
-  feedbackBtn() { return D.CONFIG.feedbackUrl ? `<a class="big-btn ghost" data-fb href="${D.CONFIG.feedbackUrl}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:8px">💬 Kasih Masukan</a>` : ''; }
-  bindFeedback(root, where) { const a = root.querySelector('[data-fb]'); if (a) a.addEventListener('click', () => { track('feedback_tap', { where }); this.app.save(); }); }
   // ---------------- Jeda ----------------
   showPause() {
     const s = this.s;
     const el = this.open(`<h2>⏸ Jeda</h2><p class="muted">Hari ${s.day} · jam ${G.clockLabel(s.minute)} · progres tersimpan otomatis.</p>
       <button class="big-btn green" data-a="cont" style="width:100%">▶ Lanjutkan</button>
       <button class="big-btn ghost" data-a="set" style="width:100%;margin-top:8px">⚙ Pengaturan</button>
-      ${this.feedbackBtn()}
       <button class="big-btn ghost" data-a="quit" style="width:100%;margin-top:8px">${s.mode === 'tantangan' ? '🏠 Keluar dari Tantangan' : '💾 Simpan & Keluar ke Menu'}</button>`, { cls: 'sheet card' });
     el.querySelector('[data-a="cont"]').onclick = () => { this.close(); };
     el.querySelector('[data-a="set"]').onclick = () => this.showSettings(() => this.showPause());
     el.querySelector('[data-a="quit"]').onclick = () => this.askQuitToMenu();
-    this.bindFeedback(el, 'pause');
   }
   // ---------------- Pasang di layar HP ----------------
   maybeInstallPrompt(after) {
@@ -275,7 +280,7 @@ export class UI {
     ];
     this.open(`<button class="close">✕</button><h2>📖 Cara Main</h2>
       ${steps.map(([img, t, d]) => `<div class="how"><img src="${img}" alt=""><div><b>${t}</b><p>${d}</p></div></div>`).join('')}
-      <div class="box"><b>Tujuan:</b> kumpulkan <b>Rp1.000.000</b> dalam <b>14 hari</b> untuk sewa kios di ujung gang. Hari-hari awal sengaja pelan; makin lama makin ramai.</div>`, { cls: 'sheet card', onClose: back });
+      <div class="box"><b>Tujuan Babak ${this.s.babak || 1}:</b> kumpulkan <b>${rp(D.BABAKS[this.s.babak || 1].target)}</b> dalam <b>${D.BABAKS[this.s.babak || 1].days} hari</b> untuk ${D.BABAKS[this.s.babak || 1].goalText}. Hari-hari awal sengaja pelan; makin lama makin ramai.</div>`, { cls: 'sheet card', onClose: back });
   }
   settingsHTML() {
     const st = this.s.settings;
@@ -286,6 +291,7 @@ export class UI {
       <div class="switch"><span>📳 Getar</span><input type="checkbox" id="sVib" ${st.vib !== false ? 'checked' : ''}></div>
       <div class="switch"><span>🪶 Mode ringan <small style="display:block;font-weight:600;opacity:.7">Kurangi uap, partikel & animasi latar untuk HP lama</small></span><input type="checkbox" id="sLite" ${st.lite ? 'checked' : ''}></div>
       ${this.app.slot === 'main' ? `<div class="switch"><span>🏷️ Nama warkop <small style="display:block;font-weight:600;opacity:.7">${esc(this.s.warkopName || 'Mampir Dulu!')}</small></span><button class="chip btn" id="sName">Ganti</button></div>` : ''}
+      ${this.app.slot === 'main' ? `<div class="switch"><span>💾 Cadangan simpanan <small style="display:block;font-weight:600;opacity:.7">Pindahkan permainan ke HP lain</small></span><button class="chip btn" id="sCad">Buka</button></div>` : ''}
       ${this.app.slot === 'main' && lsHas() ? `<button class="big-btn ghost" id="sNew" style="width:100%;margin-top:10px">🔄 Mulai Baru dari Awal</button>` : ''}
       <button class="rekam-link" id="sRekam">🎬 Mode Rekam</button>`;
   }
@@ -298,6 +304,7 @@ export class UI {
     });
     const vb = root.querySelector('#sVib'); if (vb) vb.onchange = (e) => { st.vib = e.target.checked; this.app.save(); };
     const nm = root.querySelector('#sName'); if (nm) nm.onclick = () => { const back = this.onClose; this.onClose = null; this.askName(() => { this.showSettings(back); }, true, true); };
+    const cd = root.querySelector('#sCad'); if (cd) cd.onclick = () => { this.app.audio.play('page'); const back = this.onClose; this.onClose = null; this.showSimpanan(() => this.showSettings(back)); };
     const nw = root.querySelector('#sNew'); if (nw) nw.onclick = () => this.confirmBox('Mulai dari awal?', 'Progres permainan utama sekarang akan hilang dan tidak bisa dikembalikan.', 'Mulai Baru', () => { this.onClose = null; this.app.newGame(); this.showIntro(); });
     const rk = root.querySelector('#sRekam'); if (rk) rk.onclick = () => { this.app.audio.play('page'); const back = this.onClose; this.onClose = null; this.showRekam(() => this.showSettings(back)); };
     const lt = root.querySelector('#sLite'); if (lt) lt.onchange = (e) => { st.lite = e.target.checked; this.app.applyAudioSettings(); this.app.save(); track('lite_mode', { on: st.lite }); };
@@ -327,6 +334,7 @@ export class UI {
   // ---------------- Pasar subuh ----------------
   showPasar() {
     const s = this.s;
+    const runtun = this.app.ambilRuntun();
     const m = s.market;
     const muda = !G.isTanggalTua(s.day);
     const ev = s.event && D.EVENTS[s.event];
@@ -336,7 +344,7 @@ export class UI {
     const disc = G.vendorDisc(s);
     const tier = D.VENDOR.tiers.filter(t => s.vendor.pts >= t.pts).length;
     const buSri = { seed: 77, outfit: 'ibu', female: true, skin: 2, face: 0, hair: 'kerudung', kerudungCol: 1, clothCol: 3 };
-    const list = Object.keys(D.INGREDIENTS).filter(k => (!D.INGREDIENTS[k].rare || (k === 'aren' && s.recipes.kopiAren) || (k === 'keju' && s.babak >= 2)) && !(D.INGREDIENTS[k].babak > (s.babak || 1)) && !(m.rare && m.rare.k === k));
+    const list = Object.keys(D.INGREDIENTS).filter(k => G.bahanTetap(s, k) && !(D.INGREDIENTS[k].babak > (s.babak || 1)) && !(m.rare && m.rare.k === k));
     const rv = s.rival && s.rival.open && !s.rival.choice && !s.replay;
     const row = (k, rare) => {
       const ing = D.INGREDIENTS[k];
@@ -359,6 +367,8 @@ export class UI {
         <div class="rv-opt"><b>🧡 ${D.RIVAL.klasik.title}</b><p>${D.RIVAL.klasik.desc}</p><button class="sbtn green" data-rv="klasik">Pilih Klasik</button></div>
         <div class="rv-opt"><b>✨ ${D.RIVAL.kekinian.title}</b><p>${D.RIVAL.kekinian.desc}</p><button class="sbtn teal" data-rv="kekinian">Pilih Kekinian · ${rp(D.RIVAL.kekinian.cost)}</button></div></div>` : ''}
       ${s.rival && s.rival.choice ? `<div class="box"><b>☕ Strategi vs ${D.RIVAL.name}:</b> ${D.RIVAL[s.rival.choice].title}. Pembeli yang menyeberang sekitar ${Math.round(G.rivalPull(s) * 100)}% (turun bila harga bersahabat).</div>` : ''}
+      ${runtun.map(t => `<div class="box gift"><b>🔥 Hari beruntun</b><p>${t}</p></div>`).join('')}
+      ${this.jadwalRingkas()}
       ${gift ? `<div class="box gift"><b>🎁 Titipan</b><p>${D.DAILY_GIFT.text}</p></div>` : ''}
       ${(s.morningNews || []).map(t => `<div class="box">💬 ${t}</div>`).join('')}
       <div class="box"><div class="row between"><b>${WICON[s.weather]} Prakiraan: ${D.WEATHER[s.weather].name}</b><span class="muted">${weatherHint(s.weather)}</span></div></div>
@@ -385,6 +395,7 @@ export class UI {
       if (s.inv.gas <= 0) { this.toast('Gas habis! Beli gas dulu.', 'warn'); return; }
       this.close(); this.app.openShop();
     };
+    const jd = el.querySelector('[data-a="jadwal"]'); if (jd) jd.onclick = () => { this.app.audio.play('page'); this.showKelola('jadwal', () => this.showPasar()); };
     el.querySelector('[data-a="kelola"]').onclick = () => this.showKelola('upgrade', () => this.showPasar());
     el.querySelector('[data-a="resep"]').onclick = () => this.showKelola('resep', () => this.showPasar());
     el.querySelector('[data-a="misi"]').onclick = () => this.showMisi(() => this.showPasar());
@@ -412,7 +423,7 @@ export class UI {
   // ---------------- Kelola ----------------
   showKelola(tab = 'harga', back) {
     const s = this.s;
-    const tabs = [['harga', '💰 Harga'], ['upgrade', '🔧 Upgrade'], ['resep', '📖 Resep'], ['utang', '📒 Utang'], ['stok', '📦 Stok'], ['lain', '⚙ Lainnya']];
+    const tabs = [['harga', '💰 Harga'], ['upgrade', '🔧 Upgrade'], G.is24(s) && ['jadwal', '👥 Jadwal'], ['resep', '📖 Resep'], ['utang', '📒 Utang'], ['stok', '📦 Stok'], ['lain', '⚙ Lainnya']].filter(Boolean);
     const el = this.open(`<button class="close">✕</button><h2>Kelola Warung</h2><p class="muted">${s.phase === 'buka' ? 'Waktu berhenti selama panel ini terbuka.' : ''}</p>
       <div class="tabs">${tabs.map(([id, l]) => `<button data-t="${id}" class="${id === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="kBody"></div>`, { onClose: back });
     el.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { this.app.audio.play('page'); el.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); this.kelolaTab(b.dataset.t, $('#kBody', el)); });
@@ -420,13 +431,15 @@ export class UI {
   }
   kelolaTab(tab, body) {
     const s = this.s;
-    if (tab === 'harga') {
+    if (tab === 'jadwal') this.jadwalTab(body);
+    else if (tab === 'harga') {
       const items = [...Object.keys(D.MENU).filter(k => !(D.MENU[k].babak > (s.babak || 1))), ...Object.keys(D.RECIPES).filter(k => s.recipes[k])];
       const costOf = (k) => {
         const mp = (i) => s.market.prices[i] / D.INGREDIENTS[i].pack;
         const m = { miGoreng: mp('mi'), miRebus: mp('mi'), miNyemek: mp('mi'), telur: mp('telur'), gorengan: mp('tepung') + mp('minyak'), kopiHitam: mp('kopi'), kopiSusu: mp('kopi') + mp('susu'), esTeh: mp('teh') + mp('es'),
           nasiTelur: mp('nasi') + mp('telur') + mp('minyak') * 0.5, rotiCoklat: mp('roti') + mp('cokelat'), rotiKeju: mp('roti') + mp('keju'), esCampur: mp('es') + mp('buah') + mp('sirup'),
-          rotiDuo: mp('roti') + mp('cokelat') + mp('keju'), esSenja: mp('es') + mp('buah') + mp('sirup') + mp('susu'), miSetan: mp('mi') + mp('telur') + mp('cabai') * 2, miKornet: mp('mi') + mp('telur') + mp('kornet'), bakwanKeju: mp('tepung') + mp('keju') + mp('minyak'), kopiJahe: mp('kopi') + mp('jahe'), kopiAren: mp('kopi') + mp('susu') + mp('aren'), tehTarik: mp('teh') + mp('es') + mp('susu') };
+          rotiDuo: mp('roti') + mp('cokelat') + mp('keju'), esSenja: mp('es') + mp('buah') + mp('sirup') + mp('susu'), miSetan: mp('mi') + mp('telur') + mp('cabai') * 2, miKornet: mp('mi') + mp('telur') + mp('kornet'), bakwanKeju: mp('tepung') + mp('keju') + mp('minyak'), kopiJahe: mp('kopi') + mp('jahe'), kopiAren: mp('kopi') + mp('susu') + mp('aren'), tehTarik: mp('teh') + mp('es') + mp('susu'),
+          nasiKornet: mp('nasi') + mp('telur') + mp('minyak') * 0.5 + mp('kornet'), kopiSubuh: mp('kopi') + mp('susu') + mp('jahe') };
         return m[k] || 0;
       };
       body.innerHTML = `<p class="muted">Harga lebih mahal dari wajar = pembeli lebih sedikit. Lebih murah = warung makin ramai, tapi untung tipis. Pembeli kantoran tidak terlalu peduli harga.</p>
@@ -444,10 +457,9 @@ export class UI {
       const GL = G.goal(s), B = G.bab(s);
       body.innerHTML = `<p class="muted">Upgrade langsung terlihat di warung. ${s.mode === 'bebas' ? 'Mode Bebas: tanpa target, kumpulkan sebanyak-banyaknya.' : `Target ${B.goalText}: ${rp(GL.target)}, jadi pilih yang paling cepat balik modal.`}</p>` + D.UPGRADES.filter(u => (u.babak || 1) <= (s.babak || 1)).sort((a, b) => (b.babak || 1) - (a.babak || 1)).map(u => {
         const own = s.upgrades[u.id], lock = !G.upgradeOpen(s, u) || (u.req && !s.upgrades[u.req]);
-        return `<div class="upg ${own ? 'owned' : ''} ${lock ? 'locked' : ''}"><div><div class="nm">${u.name}</div><div class="ds">${u.desc}${lock ? ` · <b>terbuka hari ${u.day}</b>` : ''}</div></div>
+        return `<div class="upg ${own ? 'owned' : ''} ${lock ? 'locked' : ''}"><div><div class="nm">${u.name}</div><div class="ds">${G.is24(s) && D.STAFF[u.id] ? `Tugas: ${D.STAFF[u.id].job}. Gaji ${rp(D.STAFF[u.id].wage)} per shift, diatur di tab Jadwal.` : u.desc}${lock ? ` · <b>terbuka hari ${u.day}</b>` : ''}</div></div>
           ${own ? '<b>✓ Dimiliki</b>' : `<button class="sbtn ${s.saldo >= u.cost && !lock ? 'green' : ''}" data-u="${u.id}" ${lock ? 'disabled' : ''}>${rp(u.cost)}</button>`}</div>`;
-      }).join('') + ((s.babak || 1) === 1 ? `<div class="soon"><span class="lock">🔒</span><div><b>Babak 2: Kios Depan Gang</b><div class="muted" style="color:#cfd8dc">Butuh ${rp(D.BABAKS[1].target)}. Menu baru: nasi telur, roti bakar, es campur.</div></div></div>`
-        : `<div class="soon"><span class="lock">🔒</span><div><b>Babak 3: ${D.NEXT_BABAK[3].name}</b><div class="muted" style="color:#cfd8dc">Segera. ${D.NEXT_BABAK[3].desc}</div></div></div>`);
+      }).join('') + this.babakBerikut((s.babak || 1) + 1);
       body.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { const r = G.buyUpgrade(s, b.dataset.u); if (!r.ok) { this.toast(r.msg, 'warn'); this.app.audio.play('nope'); } else { this.toast('Upgrade terpasang! ✨', 'good'); this.kelolaTab('upgrade', body); this.app.save(); } });
     } else if (tab === 'resep') this.resepTab(body);
     else if (tab === 'utang') {
@@ -456,7 +468,7 @@ export class UI {
         <div class="box"><div class="stat total"><span>Total piutang</span><span>${rp(tot)}</span></div></div>
         ${s.debts.length ? s.debts.map(d => `<div class="debt"><img src="${d.ktt ? iconURL('person', resolveLook({ look: d.look, ktt: d.ktt }), 80) : iconURL('person', d.look, 80)}" alt=""><div style="flex:1"><b>${d.name}</b><div class="muted">sejak hari ${d.day}</div></div><b>${rp(d.amount)}</b></div>`).join('') : '<p>Belum ada yang ngutang. Aman!</p>'}`;
     } else if (tab === 'stok') {
-      const basics = Object.keys(D.INGREDIENTS).filter(k => (!D.INGREDIENTS[k].rare || (k === 'keju' && s.babak >= 2)) && !(D.INGREDIENTS[k].babak > (s.babak || 1)));
+      const basics = Object.keys(D.INGREDIENTS).filter(k => (k === 'aren' ? false : G.bahanTetap(s, k)) && !(D.INGREDIENTS[k].babak > (s.babak || 1)));
       const inDay = s.phase === 'buka' || s.phase === 'tutup';
       body.innerHTML = `<h3>📦 Stok</h3>${inDay ? `<p class="muted">Kehabisan? Titip beli ke warung sebelah. Harganya <b>+25%</b> dari pasar.</p>` : '<p class="muted">Belanja utama dilakukan di pasar subuh.</p>'}
         ${basics.map(k => { const ing = D.INGREDIENTS[k]; const p = Math.round(s.market.prices[k] * 1.25 / 100) * 100;
@@ -484,9 +496,10 @@ export class UI {
     const s = this.s;
     const found = Object.keys(D.RECIPES).filter(k => s.recipes[k]).length;
     body.innerHTML = `<h3>📖 Buku Resep Rahasia (${found}/${Object.keys(D.RECIPES).length})</h3>
-      <div class="rbook">${Object.entries(D.RECIPES).map(([id, R]) => (R.babak || 1) > (s.babak || 1) && !s.recipes[id] ? `<div class="rpage unk"><div class="q">🔒</div><div class="ds"><b>Babak ${R.babak}</b><br>Terbuka di kios depan gang.</div></div>` : s.recipes[id]
+      <div class="rbook">${Object.entries(D.RECIPES).map(([id, R]) => (R.babak || 1) > (s.babak || 1) && !s.recipes[id] ? `<div class="rpage unk"><div class="q">🔒</div><div class="ds"><b>Babak ${R.babak}</b><br>${R.babak === 2 ? 'Terbuka di kios depan gang.' : 'Terbuka saat warkop buka 24 jam.'}</div></div>` : s.recipes[id]
         ? `<div class="rpage"><img src="${iconURL('dish', R.dish, 90)}" alt=""><div class="nm">${R.name}</div><div class="ds">${R.desc}</div><div class="muted">${rp(s.prices[id])}</div></div>`
         : `<div class="rpage unk"><div class="q">?</div><div class="ds"><b>${R.find === 'kode' ? '🔑 Lewat kode' : '🧪 Dapur Coba'}</b><br>${R.hint}</div></div>`).join('')}</div>
+      ${['main', 'bebas'].includes(this.app.slot) ? `<button class="kol-link" id="kBuku">📚 Buku Koleksi: resep, langganan, dan tamu ›</button>` : ''}
       <div class="box" style="margin-top:12px"><h3>🧪 Dapur Coba</h3><p class="muted">Pilih satu menu dasar + sampai 3 bahan. Bahan akan terpakai. Petunjuknya ada di halaman resep.</p>
         <div class="muted"><b>Menu dasar</b></div><div class="lab-pick" id="lBase"></div>
         <div class="muted" style="margin-top:6px"><b>Tambahan</b> (ketuk lagi untuk menambah, maks 3)</div><div class="lab-pick" id="lExtra"></div>
@@ -494,6 +507,7 @@ export class UI {
         <div id="lOut" style="margin-top:6px;font-weight:800"></div></div>
       <div class="box"><h3>🔑 Kode Rahasia</h3><p class="muted">Kode dibagikan di media sosial byLia. Kode dari Short Kos Tanggal Tua juga berlaku di sini: tokohnya datang sebagai tamu.</p>
         <div class="row"><input class="code" id="cIn" maxlength="20" placeholder="KETIK KODE"><button class="sbtn teal" id="cGo">Pakai</button></div><div id="cOut" style="margin-top:6px;font-weight:800"></div></div>`;
+    const bk = $('#kBuku', body); if (bk) bk.onclick = () => { this.app.audio.play('page'); const back = this.onClose; this.onClose = null; this.showRecords(() => this.showKelola('resep', back), 'koleksi'); };
     let base = null, extras = [];
     const LB = D.LAB_BASES.filter(b => !D.LAB_BASES_B2.includes(b) || (s.babak || 1) >= 2);
     const LE = D.LAB_EXTRAS.filter(e => e !== 'cokelat' || (s.babak || 1) >= 2);
@@ -533,7 +547,10 @@ export class UI {
   }
   limaDialog(c) {
     const s = this.s; const L = resolveLook(c);
-    const el = this.open(`<div class="ask"><img src="${iconURL('person', L, 120)}" alt=""><h3>Pembeli Es Teh Lima Jam</h3>
+    const el = this.open(c.tidur ? `<div class="ask"><img src="${iconURL('person', L, 120)}" alt=""><h3>Ketiduran di Meja</h3>
+      <p>Pesan satu kopi, lalu tidur pulas sambil memeluk tas. Kopinya jelas kurang kuat.</p>
+      <p class="muted">Dibiarkan: kursi terpakai lama, tapi warkop terkenal nyaman. Ditawari: mungkin bangun dan pesan gorengan. Dibangunkan: kursi kosong, tapi keramaian turun.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><button class="big-btn teal" data-a="tawar">Tawari gorengan hangat</button><button class="big-btn ghost" data-a="biar">Biarkan tidur</button><button class="big-btn" data-a="usir">Bangunkan pelan-pelan</button></div></div>` : `<div class="ask"><img src="${iconURL('person', L, 120)}" alt=""><h3>Pembeli Es Teh Lima Jam</h3>
       <p>Pesan satu es teh, numpang ngecas, pakai WiFi, betah berjam-jam. Kursinya kepakai terus.</p>
       <p class="muted">Dibiarkan: kursi terpakai lama, tapi warung terkenal nyaman. Ditawari: mungkin beli gorengan. Diusir halus: kursi kosong, tapi keramaian turun.</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><button class="big-btn teal" data-a="tawar">Tawari gorengan</button><button class="big-btn ghost" data-a="biar">Biarkan saja</button><button class="big-btn" data-a="usir">Usir halus</button></div></div>`, { cls: 'sheet card' });
@@ -555,7 +572,7 @@ export class UI {
     const GL = G.goal(s), B = G.bab(s);
     const stars = L.stars || 1;
     const el = this.open(`
-      <h2>${s.mode === 'tantangan' ? '🏆 Tantangan Selesai' : `🌙 Tutup Warung · Hari ${L.day}${s.replay ? ' (ulang)' : ''}`}</h2><div class="muted">${esc(s.warkopName || 'Mampir Dulu!')} · ${s.mode === 'tantangan' ? esc(G.challengeOf(s.challenge.date).title) : G.dateLabel(L.day)} · ${L.served} pembeli dilayani${L.fast ? `, ${L.fast} dengan cepat` : ''}</div>
+      <h2>${s.mode === 'tantangan' ? '🏆 Tantangan Selesai' : `${G.is24(s) ? '🌅 Tutup Buku' : '🌙 Tutup Warung'} · Hari ${L.day}${s.replay ? ' (ulang)' : ''}`}</h2><div class="muted">${esc(s.warkopName || 'Mampir Dulu!')} · ${s.mode === 'tantangan' ? esc(G.challengeOf(s.challenge.date).title) : G.dateLabel(L.day)} · ${L.served} pembeli dilayani${L.fast ? `, ${L.fast} dengan cepat` : ''}</div>
       ${s.mode === 'tantangan' ? this.challengeResultHTML(s, L) : ''}
       <div class="box">
         <div class="stat"><span>Penjualan</span><span>${rp(L.revenue - L.ojekRev - L.borRev)}</span></div>
@@ -573,12 +590,15 @@ export class UI {
         ${s.replay && L.prevStars ? `<div class="muted" style="text-align:center">Sebelumnya ${'★'.repeat(L.prevStars)}${'☆'.repeat(3 - L.prevStars)}${stars > L.prevStars ? ' · <b style="color:#2e7d32">naik!</b>' : ''}</div>` : ''}
         ${L.newProfitRec ? `<div class="rec-new">🏆 Rekor baru: untung harian terbaik!</div>` : ''}${L.newServedRec ? `<div class="rec-new">🏆 Rekor baru: pembeli terbanyak sehari (${L.served})!</div>` : ''}</div>
       ${s.mode === 'tantangan' ? '' : s.mode === 'bebas' || s.replay ? `<div class="box"><div class="stat"><span>Saldo</span><b>${rp(L.saldo)}</b></div></div>` : `<div class="kiosk-progress"><span style="width:0%" id="kp"></span><em>Saldo ${rp(L.saldo)} / ${rp(GL.target)} · ${B.goalShort}</em></div>`}
+      ${s.replay ? '' : this.rasaHTML('harian')}
       <div class="box">
         ${L.missions.map(m => `<div class="row between" style="font-size:13px;font-weight:800;padding:2px 0"><span>${m.done ? '✅' : '⬜'} ${m.text}</span><span>${m.done ? '+' + rp(m.reward) : ''}</span></div>`).join('')}
       </div>
       <div class="box">
         <div class="stat"><span>🔥 Keramaian</span><span>${Math.round(L.popFrom)} → <b>${Math.round(L.popTo)}</b></span></div>
         ${s.ojek.unlocked ? `<div class="stat"><span>🛵 Rating OjekKu</span><span>★${L.ratingFrom.toFixed(1)} → <b>★${L.ratingTo.toFixed(1)}</b></span></div>` : ''}
+        ${L.larut ? `<div class="stat"><span>🌙 Pembeli lewat jam 22.00</span><span>${L.larut}</span></div>` : ''}
+        ${(L.capek || []).length ? `<div class="stat"><span>😴 Pegawai lelah</span><span>${L.capek.join(', ')}</span></div>` : ''}
         ${L.bestCombo > 1 ? `<div class="stat"><span>⚡ Combo terbaik</span><span>x${L.bestCombo}</span></div>` : ''}
         ${L.lost ? `<div class="stat"><span>😞 Pembeli batal</span><span>${L.lost} (${[L.lostFull && L.lostFull + ' penuh', L.lostHabis && L.lostHabis + ' stok habis', L.lostPrice && L.lostPrice + ' kemahalan'].filter(Boolean).join(', ')})</span></div>` : ''}
         ${L.angry ? `<div class="stat"><span>😠 Kabur karena lama</span><span>${L.angry}</span></div>` : ''}
@@ -591,13 +611,12 @@ export class UI {
       <div class="footer">
         ${s.mode === 'tantangan' ? `<button class="big-btn green pulse" data-a="chshare">📸 Tantang Teman</button><div style="height:8px"></div><div class="row" style="gap:8px"><button class="big-btn ghost" data-a="chagain" style="flex:1">🔁 Coba Lagi</button><button class="big-btn ghost" data-a="menu" style="flex:1">🏠 Menu Utama</button></div>`
           : s.replay ? `<button class="big-btn green" data-a="endrep">Selesai, kembali ke permainan utama</button>`
-          : s.canWin ? `<button class="big-btn green pulse" data-a="win">${(s.babak || 1) === 1 ? '🔑 Sewa Kios Sekarang!' : '🌙 Wujudkan Warkop 24 Jam!'}</button><div style="height:8px"></div><button class="big-btn ghost" data-a="share">Bagikan kartu hari ini</button>`
+          : s.canWin ? `<button class="big-btn green pulse" data-a="win">${{ 1: '🔑 Sewa Kios Sekarang!', 2: '🌙 Wujudkan Warkop 24 Jam!' }[s.babak || 1] || '🏪 Modal Cabang Terkumpul!'}</button><div style="height:8px"></div><button class="big-btn ghost" data-a="share">Bagikan kartu hari ini</button>`
           : s.lose ? `<button class="big-btn" data-a="next">Lihat Akhir Cerita</button>`
           : `<button class="big-btn green pulse" data-a="next">Lanjut ke Hari Berikutnya →</button><div style="height:8px"></div><div class="row" style="gap:8px"><button class="big-btn ghost" data-a="share" style="flex:1">📸 Bagikan Hasil</button><button class="big-btn ghost" data-a="menu" style="flex:1">🏠 Menu Utama</button></div>`}
-        ${this.feedbackBtn()}
         ${!final && (D.CONFIG.promoDays || []).includes(L.day) && D.CONFIG.links.youtube ? `<a class="promo-line" data-promo="youtube" href="${D.CONFIG.links.youtube}" target="_blank" rel="noopener">Suka ceritanya? Tonton <b>Kos Tanggal Tua</b> ▶</a>` : ''}
       </div>`);
-    this.bindPromo(el, 'summary'); this.bindFeedback(el, 'summary');
+    this.bindPromo(el, 'summary'); this.bindRasa(el);
     const mn = el.querySelector('[data-a="menu"]'); if (mn) mn.onclick = () => { this.app.save(); this.app.backToMain(); this.showTitle(true); };
     setTimeout(() => { const kp = $('#kp', el); if (kp) kp.style.width = Math.min(100, L.saldo / GL.target * 100) + '%'; }, 120);
     const er = el.querySelector('[data-a="endrep"]'); if (er) er.onclick = () => this.app.endReplay();
@@ -612,33 +631,34 @@ export class UI {
   showEnd() {
     const s = this.s;
     const win = s.ended === 'menang', bab = s.babak || 1;
-    if (win && bab === 1) return this.showBabakDone();
+    if (win && D.BABAKS[bab + 1]) return this.showBabakDone();
     const found = Object.keys(D.RECIPES).filter(k => s.recipes[k]).length;
     if (win) this.app.r.confetti();
     const st = s.btot || { served: s.totals.served, profit: s.totals.profit, stars: 0 };
-    const title = win ? 'Warkop Siap Buka 24 Jam!' : bab === 1 ? 'Kiosnya Disewa Orang Lain...' : 'Mimpi 24 Jam Tertunda...';
-    const text = win ? `Dalam ${s.endDay || s.day} hari, kios di depan gang jadi tempat nongkrong paling ramai. Pak RT pun kini tidur di depan kios tiap malam.`
+    const title = win ? 'Warkop yang Tidak Pernah Tidur!' : { 1: 'Kiosnya Disewa Orang Lain...', 2: 'Mimpi 24 Jam Tertunda...' }[bab] || 'Cabang Kedua Harus Menunggu...';
+    const text = win ? `Dalam ${s.endDay || s.day} hari, lampu warkopmu jadi tanda jalan bagi orang yang pulang paling larut. Modal ${rp(D.BABAKS[bab].target)} terkumpul. Pak RT mulai mengincar ruko kosong di kelurahan sebelah.`
       : bab === 1 ? `Saldo akhir ${rp(s.saldo)}. Hampir! Gang ini masih butuh warkop yang bikin orang mampir. Coba lagi dengan strategi baru.`
-      : `Saldo akhir ${rp(s.saldo)} dari target ${rp(G.goal(s).target)}. Kios tetap buka, tapi modal untuk buka 24 jam belum cukup. Ulangi Babak 2 dengan strategi lain.`;
+      : `Saldo akhir ${rp(s.saldo)} dari target ${rp(G.goal(s).target)}. ${bab === 2 ? 'Kios tetap buka, tapi modal untuk buka 24 jam belum cukup.' : 'Warkop tetap menyala tiap malam, tapi modal cabang kedua belum cukup.'} Ulangi Babak ${bab} dengan strategi lain.`;
     const el = this.open(`
-      <div style="text-align:center"><div style="font-size:64px">${win ? '🌙🏪' : '🌧️'}</div>
+      <div style="text-align:center"><div style="font-size:64px">${win ? '🌅🏪' : '🌧️'}</div>
       <h2>${title}</h2><p>${text}</p></div>
       <div class="box"><div class="stat"><span>Gelar</span><b>${G.title(s)}</b></div><div class="stat"><span>Pembeli babak ini</span><span>${st.served}</span></div>
       <div class="stat"><span>Untung babak ini</span><span>${rp(st.profit)}</span></div><div class="stat"><span>Resep rahasia</span><span>${found}/${Object.keys(D.RECIPES).length}</span></div><div class="stat"><span>Combo terbaik</span><span>x${s.totals.bestCombo}</span></div><div class="stat"><span>Saldo akhir</span><b>${rp(s.saldo)}</b></div></div>
-      ${bab >= 2 ? `<div class="soon"><span class="lock">🔒</span><div><b>Babak 3: ${D.NEXT_BABAK[3].name} · Segera</b><div style="color:#cfd8dc;font-size:12px">${D.NEXT_BABAK[3].desc} Tunggu kabarnya di media sosial byLia.</div></div></div>` : ''}
+      ${this.rasaHTML(win ? 'tamat' : 'kalah')}
+      ${win ? this.babakBerikut(bab + 1) : ''}
       ${win ? this.silangBox() : ''}
       ${win || this.app.bebasInfo().unlocked ? `<div class="box">🌙 <b>Mode Bebas</b> terbuka: lanjut berjualan tanpa batas hari. Ada di menu utama.</div>` : ''}
       ${this.linkBtn('youtube', '▶ Tonton Kos Tanggal Tua sambil menunggu', 'red')}
       <div class="footer"><button class="big-btn green" data-a="share">📸 Bagikan Kartu</button><div style="height:8px"></div>
-        ${!win && bab >= 2 && this.app.hasSnap(2, 1) ? `<button class="big-btn" data-a="retry">🔁 Ulangi Babak 2 dari Hari 1</button><div style="height:8px"></div>` : ''}
+        ${!win && bab >= 2 && this.app.hasSnap(bab, 1) ? `<button class="big-btn" data-a="retry">🔁 Ulangi Babak ${bab} dari Hari 1</button><div style="height:8px"></div>` : ''}
         ${win ? `<button class="big-btn ghost" data-a="bebas">🌙 Main Mode Bebas</button><div style="height:8px"></div>` : ''}
         <button class="big-btn ghost" data-a="menu">🏠 Menu Utama</button><div style="height:8px"></div>
-        <button class="big-btn ghost" data-a="again">Main Lagi dari Awal</button>${this.feedbackBtn()}</div>`);
-    this.bindPromo(el, 'end'); this.bindFeedback(el, 'end'); this.bindSilang(el);
+        <button class="big-btn ghost" data-a="again">Main Lagi dari Awal</button></div>`);
+    this.bindPromo(el, 'end'); this.bindRasa(el); this.bindSilang(el);
     if (!win && !s.loseTracked) { s.loseTracked = true; track('game_lose', { babak: bab, day: s.day, saldo: Math.round(s.saldo) }); }
     el.querySelector('[data-a="share"]').onclick = () => this.showShare(() => this.showEnd());
     el.querySelector('[data-a="menu"]').onclick = () => { this.app.backToMain(); this.showTitle(true); };
-    const rt = el.querySelector('[data-a="retry"]'); if (rt) rt.onclick = () => { if (!confirm('Ulangi Babak 2 dari hari 1? Saldo kembali seperti awal Babak 2.')) return; this.app.retryBabak(2); };
+    const rt = el.querySelector('[data-a="retry"]'); if (rt) rt.onclick = () => { if (!confirm(`Ulangi Babak ${bab} dari hari 1? Saldo kembali seperti awal Babak ${bab}.`)) return; this.app.retryBabak(bab); };
     const bb = el.querySelector('[data-a="bebas"]'); if (bb) bb.onclick = () => this.app.startBebas(false);
     el.querySelector('[data-a="again"]').onclick = () => { if (!confirm('Mulai dari Babak 1? Progres permainan utama akan hilang (Mode Bebas tetap ada).')) return; this.app.newGame(); this.showIntro(); };
   }
@@ -649,46 +669,54 @@ export class UI {
     b.onclick = () => { const k = D.KODE_SILANG.kode; const ok = () => { b.textContent = '✓ Tersalin'; }; try { navigator.clipboard.writeText(k).then(ok, () => { b.textContent = k; }); } catch (e) { b.textContent = k; } track('cross_code_copy', { code: k }); };
     if (a) a.addEventListener('click', () => track('cross_game_open', { game: 'ktt' }));
   }
-  // ---------------- Tamat Babak 1: serah kunci kios ----------------
+  babakBerikut(n) {
+    if (D.BABAKS[n]) return `<div class="soon"><span class="lock">🔒</span><div><b>Babak ${n}: ${D.BABAKS[n].name}</b><div style="color:#cfd8dc;font-size:12px">Butuh ${rp(D.BABAKS[n - 1].target)}. ${{ 2: 'Menu baru: nasi telur, roti bakar, es campur.', 3: 'Pembeli tengah malam, pegawai bergiliran, dan dua resep baru.' }[n] || ''}</div></div></div>`;
+    const N = D.NEXT_BABAK[n]; return N ? `<div class="soon"><span class="lock">🔒</span><div><b>Babak ${n}: ${N.name} · Segera</b><div style="color:#cfd8dc;font-size:12px">${N.desc} Tunggu kabarnya di media sosial byLia.</div></div></div>` : '';
+  }
+  // ---------------- Tamat Babak 1 dan 2: serah terima ke babak berikutnya ----------------
   showBabakDone() {
-    const s = this.s; const st = s.btot || {}, done = (s.babakDone || {})[1] || {};
+    const s = this.s, bab = s.babak || 1, nx = bab + 1; const st = s.btot || {}, done = (s.babakDone || {})[bab] || {};
     const found = Object.keys(D.RECIPES).filter(k => s.recipes[k]).length;
-    const starsTot = Object.entries(s.records?.days || {}).filter(([k]) => k.startsWith('1-')).reduce((a, [, r]) => a + r.stars, 0);
-    const B2 = D.BABAKS[2];
+    const starsTot = Object.entries(s.records?.days || {}).filter(([k]) => k.startsWith(bab + '-')).reduce((a, [, r]) => a + r.stars, 0);
+    const B2 = D.BABAKS[nx];
+    const C = bab === 1 ? { judul: '🔑 Kunci Kios Diserahkan!', ucap: '"Ini kuncinya, Nak. Kios di depan gang sekarang punyamu. Jangan lupa, pembeli yang dulu mampir di teras itu yang bikin kamu sampai sini."', siapa: 'Pak Haji Darto, pemilik kios', bayar: `Sewa kios ${rp(B2.kioskCost)}`, modal: 'Modal awal kios', bonus: 'amplop selamatan', bebas: 'warung teras' }
+      : { judul: '🌙 Izin Malam Sudah Turun!', ucap: '"Izinnya sudah saya tanda tangani. Warga malah senang, gang jadi terang sampai pagi. Tapi kopi saya jangan sampai habis, ya."', siapa: 'Pak RW, sambil memesan kopi hitam', bayar: `Izin buka malam, lampu, dan perbaikan kios ${rp(B2.kioskCost)}`, modal: 'Modal awal', bonus: 'patungan warga', bebas: 'kios depan gang' };
     this.app.ensureSeed();
     const carry = Math.max(0, s.saldo - B2.kioskCost) + B2.startBonus;
     this.app.r.confetti();
     const el = this.open(`<canvas id="keyArt" class="key-art"></canvas>
-      <div style="text-align:center"><h2>🔑 Kunci Kios Diserahkan!</h2>
-      <p>"Ini kuncinya, Nak. Kios di depan gang sekarang punyamu. Jangan lupa, pembeli yang dulu mampir di teras itu yang bikin kamu sampai sini."</p><p class="muted">Pak Haji Darto, pemilik kios</p></div>
-      <div class="box"><h3 style="margin:0 0 6px">Perjalanan Babak 1: Teras Kos</h3>
+      <div style="text-align:center"><h2>${C.judul}</h2>
+      <p>${C.ucap}</p><p class="muted">${C.siapa}</p></div>
+      <div class="box"><h3 style="margin:0 0 6px">Perjalanan Babak ${bab}: ${D.BABAKS[bab].name}</h3>
         <div class="stat"><span>Lama perjalanan</span><b>${done.day || s.endDay || s.day} hari</b></div>
         <div class="stat"><span>Total untung</span><b>${rp(st.profit ?? s.totals.profit)}</b></div>
         <div class="stat"><span>Pembeli dilayani</span><b>${st.served ?? s.totals.served}</b></div>
-        <div class="stat"><span>Resep rahasia ditemukan</span><b>${found}/${Object.keys(D.RECIPES).filter(k => (D.RECIPES[k].babak || 1) === 1).length}</b></div>
+        <div class="stat"><span>Resep rahasia ditemukan</span><b>${found}/${Object.keys(D.RECIPES).filter(k => (D.RECIPES[k].babak || 1) <= bab).length}</b></div>
         <div class="stat"><span>Bintang terkumpul</span><b>${starsTot} ★</b></div>
         <div class="stat"><span>Combo terbaik</span><b>x${s.totals.bestCombo}</b></div>
         <div class="stat"><span>Langganan tetap</span><b>${Object.values(s.regulars || {}).filter(r => r.visits >= 3).length}</b></div></div>
-      <div class="box gift"><b>Babak 2: ${B2.name}</b><p>Sewa kios ${rp(B2.kioskCost)} dibayar dari saldo. Modal awal kios: <b>${rp(carry)}</b> (termasuk amplop selamatan ${rp(B2.startBonus)}). Resep, langganan, upgrade, dan nama baikmu ikut pindah.</p></div>
+      <div class="box gift"><b>Babak ${nx}: ${B2.name}</b><p>${C.bayar} dibayar dari saldo. ${C.modal}: <b>${rp(carry)}</b> (termasuk ${C.bonus} ${rp(B2.startBonus)}). Resep, langganan, upgrade, dan nama baikmu ikut pindah.</p></div>
+      ${this.rasaHTML('tamat')}
       ${this.silangBox()}
-      <div class="box">🌙 <b>Mode Bebas</b> terbuka: warung teras bisa terus buka tanpa batas hari, dari menu utama.</div>
-      <div class="footer"><button class="big-btn green pulse" data-a="b2">Lanjut ke Babak 2 →</button><div style="height:8px"></div>
+      <div class="box">🌙 <b>Mode Bebas</b> terbuka: ${C.bebas} bisa terus buka tanpa batas hari, dari menu utama.</div>
+      <div class="footer"><button class="big-btn green pulse" data-a="b2">Lanjut ke Babak ${nx} →</button><div style="height:8px"></div>
         <div class="row" style="gap:8px"><button class="big-btn ghost" data-a="share" style="flex:1">📸 Bagikan</button><button class="big-btn ghost" data-a="menu" style="flex:1">🏠 Menu Utama</button></div></div>`, { cls: 'sheet card' });
-    this.keyAnim(el.querySelector('#keyArt')); this.bindSilang(el);
-    el.querySelector('[data-a="b2"]').onclick = () => { this.app.startBabak(2); this.showIntro2(); };
+    this.keyAnim(el.querySelector('#keyArt'), bab === 2); this.bindSilang(el); this.bindRasa(el);
+    el.querySelector('[data-a="b2"]').onclick = () => { this.app.startBabak(nx); if (nx === 2) this.showIntro2(); else this.showIntro3(); };
     el.querySelector('[data-a="share"]').onclick = () => this.showShare(() => this.showBabakDone());
     el.querySelector('[data-a="menu"]').onclick = () => this.showTitle(true);
   }
-  keyAnim(cv) {
+  keyAnim(cv, malam) {
     const ctx = cv.getContext('2d'); const id = ++this.titleId; const t0 = performance.now();
-    const owner = { seed: 41, outfit: 'pekerja', female: false, skin: 3, face: 1, hair: 'topi', hairCol: 0, clothCol: 6, mustache: true };
+    const owner = malam ? { seed: 58, outfit: 'kaos', female: false, skin: 2, face: 0, hair: 'uban', cloth: '#5b7fb5', glasses: 'round', mustache: true } : { seed: 41, outfit: 'pekerja', female: false, skin: 3, face: 1, hair: 'topi', hairCol: 0, clothCol: 6, mustache: true };
     const frame = () => {
       if (id !== this.titleId || !cv.isConnected) return;
       const r = cv.getBoundingClientRect(); const dpr = Math.min(2, devicePixelRatio || 1);
       if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
       const w = r.width, h = r.height, t = (performance.now() - t0) / 1000;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ffb36b'); g.addColorStop(1, '#ffe3b3'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, malam ? '#121a3a' : '#ffb36b'); g.addColorStop(1, malam ? '#4a4a85' : '#ffe3b3'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      if (malam) { ctx.fillStyle = '#f4f1d0'; ctx.beginPath(); ctx.arc(w - 46, h * 0.2, 13, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 22; i++) if ((t * 1.5 + i) % 4 > 0.4) ctx.fillRect((i * 97) % w, (i * 41) % (h * 0.5), 1.5, 1.5); }
       // kios
       const kx = w / 2 - 80, ky = h * 0.18;
       ctx.fillStyle = '#d7ccc8'; ctx.fillRect(kx, ky, 160, h * 0.62); ctx.fillStyle = '#9aa3ab'; ctx.fillRect(kx, ky, 160, 18);
@@ -697,11 +725,13 @@ export class UI {
       ctx.fillStyle = '#9aa4ad'; ctx.fillRect(kx + 10, ky + 22, 140, (h * 0.62 - 26) * (1 - open));
       ctx.strokeStyle = '#7d8790'; for (let y = ky + 24; y < ky + 22 + (h * 0.62 - 26) * (1 - open); y += 4) { ctx.beginPath(); ctx.moveTo(kx + 10, y); ctx.lineTo(kx + 150, y); ctx.stroke(); }
       ctx.fillStyle = '#c0392b'; rr(ctx, kx + 20, ky - 16, 120, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '900 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText('MAMPIR DULU!', w / 2, ky - 3);
-      ctx.fillStyle = '#bdbdbd'; ctx.fillRect(0, h * 0.8, w, h * 0.2);
+      if (malam) { const on = t > 1.4 && Math.sin(t * 9) > (t < 2.4 ? 0 : -2); ctx.save(); ctx.fillStyle = '#0f2a22'; rr(ctx, kx + 112, ky + 26, 40, 30, 5); ctx.fill(); if (on) { ctx.shadowColor = '#4dffb8'; ctx.shadowBlur = 14; } ctx.strokeStyle = on ? '#7dffd0' : '#4c7a68'; ctx.lineWidth = 1.5; rr(ctx, kx + 114, ky + 28, 36, 26, 4); ctx.stroke(); ctx.fillStyle = on ? '#d8fff0' : '#6f9a89'; ctx.font = '900 13px system-ui'; ctx.fillText('24', kx + 132, ky + 41); ctx.font = '900 7px system-ui'; ctx.fillText('JAM', kx + 132, ky + 50); ctx.restore(); }
+      ctx.fillStyle = malam ? '#565b78' : '#bdbdbd'; ctx.fillRect(0, h * 0.8, w, h * 0.2);
       // pemilik kios menyerahkan kunci
       drawPerson(ctx, owner, w / 2 - 110, h * 0.86, 0.7, { pose: 'stand', t, mood: 'happy' });
       const kxk = w / 2 - 84 + Math.min(1, t / 1.2) * 40, kyk = h * 0.55 - Math.sin(Math.min(1, t / 1.2) * Math.PI) * 18 + Math.sin(t * 3) * 2;
-      ctx.save(); ctx.translate(kxk, kyk); ctx.rotate(Math.sin(t * 2) * 0.2); ctx.fillStyle = '#ffcc33'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffcc33'; ctx.fillRect(5, -2, 16, 4); ctx.fillRect(16, 2, 3, 5); ctx.fillRect(20, 2, 2, 4); ctx.restore();
+      if (malam) { ctx.save(); ctx.translate(kxk, kyk); ctx.rotate(Math.sin(t * 2) * 0.12); ctx.fillStyle = '#fffdf5'; rr(ctx, -9, -13, 20, 26, 2); ctx.fill(); ctx.fillStyle = '#90a4ae'; for (let i = 0; i < 4; i++) ctx.fillRect(-6, -9 + i * 4, i === 3 ? 7 : 14, 1.5); ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.arc(6, 8, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      else { ctx.save(); ctx.translate(kxk, kyk); ctx.rotate(Math.sin(t * 2) * 0.2); ctx.fillStyle = '#ffcc33'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffcc33'; ctx.fillRect(5, -2, 16, 4); ctx.fillRect(16, 2, 3, 5); ctx.fillRect(20, 2, 2, 4); ctx.restore(); }
       drawCat(ctx, w / 2 + 110, h * 0.86, 0.6, t, true);
       for (let i = 0; i < 14; i++) { const q = (t * 0.4 + i / 14) % 1; ctx.fillStyle = ['#ff5d73', '#3f8efc', '#ffd54a', '#2ecc71'][i % 4]; ctx.fillRect((i * 53 + Math.sin(t + i) * 20) % w, q * h, 4, 7); }
       requestAnimationFrame(frame);
@@ -715,6 +745,25 @@ export class UI {
       ['🍳', 'Menu Baru, Dapur Baru', 'Ada dapur kios di bawah: <b>Nasi Telur</b> (goreng telur dadar, angkat ke piring, tambah sambal bila pedas), <b>Roti Bakar</b> (panggang, balik, beri cokelat atau keju), dan <b>Es Campur</b> (serut es, siram sirup).'],
       ['☕', 'Hati-hati di Seberang', `Bangunan kosong di seberang jalan sedang direnovasi. Kabarnya jadi kafe kekinian. Ada 4 kursi konter dan 2 meja bundar untuk pembelimu.`],
       ['🌙', 'Mimpi Berikutnya', `Kumpulkan <b>${rp(B.target)}</b> dalam <b>${B.days} hari</b> untuk membuka warkop 24 jam. Sari, barista tetangga, bisa direkrut mulai hari 2.`],
+    ];
+    let i = 0;
+    const render = () => {
+      const [e, t, p] = slides[i];
+      const el = this.open(`<div class="slide"><div class="emo">${e}</div><h2>${t}</h2><p>${p}</p>
+        <div class="dots">${slides.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
+        <button class="big-btn" data-a="next">${i < slides.length - 1 ? 'Lanjut' : 'Ke Pasar Subuh!'}</button></div>`, { cls: 'sheet card' });
+      el.querySelector('[data-a="next"]').onclick = () => { this.app.audio.play('page'); i++; if (i < slides.length) render(); else this.showPasar(); };
+    };
+    render();
+  }
+
+  showIntro3() {
+    const B = D.BABAKS[3];
+    const slides = [
+      ['🌙', 'Buka 24 Jam', `Warung buka jam 6 pagi dan baru tutup buku jam 5 subuh. Kafe Senja tutup jam 9 malam, jadi malam ini milikmu. Sewa, listrik & izin malam ${rp(B.cost.sewa + B.cost.listrik)} sehari.`],
+      ['👥', 'Pegawai Bergiliran', 'Sehari ada tiga shift: <b>Siang</b>, <b>Sore</b>, dan <b>Larut</b>. Atur siapa yang jaga di Pasar Subuh. Pegawai yang terus bekerja jadi lelah dan lambat. Bang Jali, koki malam, bisa direkrut sejak hari 1.'],
+      ['🚚', 'Pembeli Tengah Malam', 'Perawat jaga, satpam, dan sopir truk punya selera sendiri. Ada dua resep baru untuk mereka di Dapur Coba. Kadang ada juga yang ketiduran di meja.'],
+      ['🏪', 'Mimpi Berikutnya', `Kumpulkan <b>${rp(B.target)}</b> dalam <b>${B.days} hari</b> untuk modal cabang kedua. Hati-hati malam final bola, warkop bisa penuh sesak!`],
     ];
     let i = 0;
     const render = () => {
@@ -761,6 +810,7 @@ export class UI {
         <div class="stat"><span>Skor terbaikmu</span><b>${best && best.best != null ? money(best.best) : 'Belum main'}</b></div>
         ${best ? `<div class="stat"><span>Percobaan</span><span>${best.tries}x</span></div>` : ''}
       </div>
+      ${isToday ? this.runtunHTML() : ''}
       <p class="muted">Semua pemain dapat warung, cuaca, dan pembeli yang sama di tanggal ini. Permainan utamamu tidak terpengaruh.</p>
       <button class="big-btn green pulse" data-a="go" style="width:100%">▶ Mainkan Tantangan</button></div>`, { cls: 'sheet card', onClose: back });
     el.querySelector('[data-a="go"]').onclick = () => { this.onClose = null; this.app.audio.init(); this.app.startChallenge(date); };
@@ -770,14 +820,14 @@ export class UI {
     return `<div class="box ch-result"><div class="ch-score-l">Skor tantangan (untung hari ini)</div><div class="ch-score">${money(L.profit)}</div>
       ${L.chNew && L.chTries > 1 ? '<div class="rec-new">🏆 Skor terbaik baru!</div>' : ''}
       <div class="stat"><span>Terbaikmu di tanggal ini</span><b>${money(L.chBest ?? L.profit)}</b></div>
-      ${f ? `<div class="stat"><span>${esc(f.dari || 'Temanmu')}</span><b>${money(f.skor)}</b></div><div class="${L.profit > f.skor ? 'rec-new' : 'muted'}" style="text-align:center">${L.profit > f.skor ? 'Kamu menang! Kirim balik tantangannya.' : 'Belum terkejar. Coba lagi?'}</div>` : ''}</div>`;
+      ${f ? `<div class="stat"><span>${esc(f.dari || 'Temanmu')}</span><b>${money(f.skor)}</b></div><div class="${L.profit > f.skor ? 'rec-new' : 'muted'}" style="text-align:center">${L.profit > f.skor ? 'Kamu menang! Kirim balik tantangannya.' : 'Belum terkejar. Coba lagi?'}</div>` : ''}${this.runtunHasil(L)}</div>`;
   }
   // ---------------- Mode Rekam ----------------
   showRekam(back) {
     const el = this.open(`<button class="close">✕</button><h2>🎬 Mode Rekam</h2>
       <p class="muted">Untuk bikin konten. Layar tanpa angka dan tombol, warung langsung di jam ramai dan dimainkan otomatis.</p>
       <div class="box"><b>Cara pakai</b><p class="muted" style="margin:4px 0">1. Nyalakan perekam layar HP.<br>2. Pilih latar di bawah.<br>3. Setelah hitungan 3-2-1, rekam 15–20 detik.<br>4. Tekan tombol Kembali di HP (atau Esc) untuk keluar.</p></div>
-      <div class="row" style="gap:8px"><button class="big-btn" data-b="1" style="flex:1">🏠 Teras Kos</button><button class="big-btn teal" data-b="2" style="flex:1">🏪 Kios Gang</button></div>
+      <div class="row rekam-pilih" style="gap:8px"><button class="big-btn" data-b="1">🏠 Teras</button><button class="big-btn teal" data-b="2">🏪 Kios</button><button class="big-btn ghost" data-b="3">🌙 24 Jam</button></div>
       <p class="muted" style="text-align:center">Permainan utamamu tidak berubah.</p>`, { cls: 'sheet card', onClose: back });
     el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { this.onClose = null; this.app.audio.init(); this.app.startRekam(+b.dataset.b); });
   }
@@ -825,6 +875,7 @@ export class UI {
     };
   }
 }
+Object.assign(UI.prototype, Ekstra);
 
 function lsHas() { try { return !!localStorage.getItem('mampirdulu.save.v1'); } catch (e) { return false; } }
 function set(sel, txt) { const el = $(sel); if (el && el.textContent !== txt) el.textContent = txt; }
@@ -885,7 +936,7 @@ export function makeShareCard(s) {
     st.forEach(([a, b], i) => { const y = 1380 + i * 74; x.textAlign = 'left'; x.fillStyle = '#6d4c41'; x.fillText(a, 160, y); x.textAlign = 'right'; x.fillStyle = '#2b1d16'; x.fillText(b, W - 160, y); });
   } else {
     const bab = s.babak || 1;
-    x.fillText(s.ended === 'menang' ? (bab === 1 ? '🔑 Kios di ujung gang jadi milikku!' : '🌙 Warkop 24 jam terwujud!') : `Hari ke-${L.day || s.day} · ${bab === 1 ? 'Teras Kos' : 'Kios Depan Gang'}`, W / 2, 990);
+    x.fillText(s.ended === 'menang' ? ({ 1: '🔑 Kios di ujung gang jadi milikku!', 2: '🌙 Warkop 24 jam terwujud!' }[bab] || '🏪 Modal cabang kedua terkumpul!') : `Hari ke-${L.day || s.day} · ${D.BABAKS[bab].name}`, W / 2, 990);
     x.fillStyle = '#8d6e63'; x.font = '800 34px system-ui'; x.fillText('Saldo warung', W / 2, 1060);
     x.fillStyle = '#2b1d16'; x.font = '900 120px system-ui'; x.fillText(money(s.saldo), W / 2, 1185);
     x.fillStyle = '#e2553a'; x.font = '900 48px system-ui'; x.fillText(`“${G.title(s)}”`, W / 2, 1265);

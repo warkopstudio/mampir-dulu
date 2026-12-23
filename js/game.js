@@ -1204,7 +1204,7 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
     const regs = D.REGULARS.filter(r => !ds.regularsSeen[r.id]);
     if (regs.length && rng(s) < 0.09) {
       const r = pick(s, regs); ds.regularsSeen[r.id] = true;
-      c.type = r.type; c.look = genLookSeeded(s, r.id, r.type); c.name = r.name; c.regular = r.id; c.fav = r.fav; const kl = kalimatLangganan(s, r); c.line = kl.line; c.bab = kl.bab;
+      c.type = r.type; c.look = lookLangganan(s, r); c.name = r.name; c.regular = r.id; c.fav = r.fav; const kl = kalimatLangganan(s, r); c.line = kl.line; c.bab = kl.bab;
     } else if (D.GUESTS.length && rng(s) < D.GUEST_CHANCE && D.GUESTS.some(g => !(ds.guestsSeen || {})[g.id])) {
       const gs = D.GUESTS.filter(g => !(ds.guestsSeen || {})[g.id]); const g = pick(s, gs); (ds.guestsSeen ||= {})[g.id] = true;
       c.type = D.CUSTOMER_TYPES[g.type] ? g.type : 'mahasiswa'; c.look = g.look || genLookSeeded(s, g.id, c.type); c.name = g.name; c.guest = g.id; c.fav = g.fav && g.fav.length ? g.fav : null; c.line = g.line;
@@ -1264,7 +1264,8 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
   return c;
 }
 function setTimeoutLike(s, fn) { fn(); }
-function genLookSeeded(s, id, type) {
+export const lookLangganan = (s, R) => ({ ...genLookSeeded(s, R.id, R.type), ...R.rupa });
+export function genLookSeeded(s, id, type) {
   const save = s.rng; let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0;
   s.rng = h; const l = genLook(s, type); s.rng = save; return l;
 }

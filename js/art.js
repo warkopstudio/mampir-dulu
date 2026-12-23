@@ -181,6 +181,23 @@ function outfitDetail(ctx, L, bw, bh, cloth, seed) {
     ctx.fillStyle = '#c9a8e6'; ctx.beginPath(); ctx.ellipse(-5, -bh + 3, 6, 3, 0.3, 0, Math.PI * 2); ctx.ellipse(5, -bh + 3, 6, 3, -0.3, 0, Math.PI * 2); ctx.fill();
   } else if (o === 'kaos') {
     ctx.fillStyle = '#d8b68a'; rr(ctx, 7, -bh + 6, 7, 6, 2); ctx.fill();
+  } else if (o === 'satpam') {
+    ctx.fillStyle = '#e8e2d0'; ctx.fillRect(-bw, -bh - 5, bw * 2, bh + 5);
+    ctx.fillStyle = '#27364f'; ctx.fillRect(-bw, -9, bw * 2, 10); ctx.fillStyle = '#d4af37'; ctx.fillRect(-3, -8, 6, 5);
+    ctx.fillStyle = '#27364f'; ctx.fillRect(-14, -bh + 7, 6, 3); ctx.fillRect(8, -bh + 7, 6, 3);
+    ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(5, -bh + 14); ctx.lineTo(13, -bh + 14); ctx.lineTo(9, -bh + 21); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#27364f'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, -bh + 2); ctx.lineTo(0, -10); ctx.stroke();
+  } else if (o === 'perawat') {
+    ctx.fillStyle = '#7fc8c2'; ctx.fillRect(-bw, -bh - 5, bw * 2, bh + 5);
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-8, -bh); ctx.lineTo(0, -bh * 0.62); ctx.lineTo(8, -bh); ctx.lineTo(5, -bh - 3); ctx.lineTo(-5, -bh - 3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5fb0a9'; ctx.fillRect(4, -bh * 0.55, 9, 8);
+    ctx.fillStyle = '#e53935'; ctx.fillRect(-11, -bh * 0.6, 6, 2); ctx.fillRect(-9, -bh * 0.6 - 2, 2, 6);
+  } else if (o === 'sopir') {
+    ctx.globalAlpha = 0.25; ctx.fillStyle = '#000';
+    for (let i = -20; i < 20; i += 8) { ctx.fillRect(i, -bh - 5, 3, bh + 5); ctx.fillRect(-bw, -bh + i + 22, bw * 2, 3); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#f7f3e8'; ctx.beginPath(); ctx.moveTo(-11, -bh); ctx.lineTo(-4, -bh + 1); ctx.lineTo(-6, -bh + 24); ctx.lineTo(-12, -bh + 24); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(11, -bh); ctx.lineTo(4, -bh + 1); ctx.lineTo(5, -bh + 18); ctx.lineTo(11, -bh + 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e57373'; ctx.fillRect(-12, -bh + 19, 6, 2); ctx.fillRect(5, -bh + 13, 6, 2);
   } else if (o === 'jaketHitam') {
     ctx.fillStyle = '#23262e'; ctx.fillRect(-bw, -bh - 5, bw * 2, bh + 5);
     ctx.fillStyle = '#3a3f4b'; ctx.fillRect(-1, -bh, 2, bh);
@@ -248,7 +265,7 @@ function drawHead(ctx, L, skin, skinS, mood, t, seed, o) {
     ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(-ex, ey + 1.5, 2.8, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
     ctx.beginPath(); ctx.arc(ex, ey + 1.5, 2.8, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-  } else if (blink || (L.ktt === 'pakrt')) {
+  } else if (blink || o.tidur || (L.ktt === 'pakrt')) {
     ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-ex - 2.5, ey); ctx.lineTo(-ex + 2.5, ey); ctx.moveTo(ex - 2.5, ey); ctx.lineTo(ex + 2.5, ey); ctx.stroke();
   } else {
     ellipse(ctx, -ex, ey, 2.8, 3.3, '#fff'); ellipse(ctx, ex, ey, 2.8, 3.3, '#fff');
@@ -345,6 +362,27 @@ export function drawCatNap(ctx, x, y, s, t, bounce = 0) {
   ctx.restore();
 }
 
+// pajangan Kucing Hoki Pak RT (hadiah tujuh hari beruntun): kucing oranye emas yang melambai
+export function drawHoki(ctx, x, y, s, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const em = '#ffc53d', tua = '#d9921a', krem = '#fff3d0';
+  ellipse(ctx, 0, 1, 15, 3, 'rgba(0,0,0,.2)');
+  ctx.fillStyle = '#c62828'; rr(ctx, -14, -4, 28, 5, 2); ctx.fill();
+  ellipse(ctx, 0, -14, 12, 12, em); ellipse(ctx, 0, -11, 7, 8, krem);
+  ctx.fillStyle = '#ffd54a'; rr(ctx, -5, -14, 10, 9, 4); ctx.fill(); ctx.strokeStyle = tua; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#8a5a00'; ctx.font = 'bold 6px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Rp', 0, -7.5);
+  // tangan melambai
+  ctx.save(); ctx.translate(11, -20); ctx.rotate(-0.25 + Math.sin(t * 2.6) * 0.3); ctx.fillStyle = em; rr(ctx, -3.5, -15, 7, 17, 3.5); ctx.fill(); ellipse(ctx, 0, -14, 4, 4, krem); ctx.restore();
+  // kepala
+  ctx.fillStyle = em; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 11, -30); ctx.lineTo(d * 9, -41); ctx.lineTo(d * 2, -35); ctx.closePath(); ctx.fill(); }
+  ellipse(ctx, 0, -28, 12, 9.5, em); ellipse(ctx, 0, -25, 6.5, 4.5, krem);
+  ctx.strokeStyle = '#3a2412'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(d * 5, -28, 2.2, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+  ellipse(ctx, 0, -26, 1.4, 1, '#e57373');
+  ctx.fillStyle = '#c62828'; rr(ctx, -9, -20.5, 18, 3, 1.5); ctx.fill(); ellipse(ctx, 0, -17.5, 2, 2, '#ffe082', tua, 0.8);
+  ctx.restore();
+}
+
 // ------------------------------------------------------------
 //  IKON HIDANGAN & BAHAN
 // ------------------------------------------------------------
@@ -353,7 +391,7 @@ export function drawDish(ctx, key, x, y, s, opt = {}) {
   const p = key.split(':');
   if (p[0] === 'mi') drawBowl(ctx, { style: p[1], telur: p[2] === 't1', cabai: +p[3].slice(1), kornet: p[4] === 'k1' }, opt.t || 0, opt.steam !== false);
   else if (p[0] === 'gr') drawGorengan(ctx, p[1], 1, opt.warm ?? 100, opt.t || 0);
-  else if (p[0] === 'nt') drawNasiTelur(ctx, { cabai: +(p[1] || 'c0').slice(1) }, opt.t || 0, opt.steam !== false);
+  else if (p[0] === 'nt') drawNasiTelur(ctx, { cabai: +(p[1] || 'c0').slice(1), kornet: p[2] === 'k1' }, opt.t || 0, opt.steam !== false);
   else if (p[0] === 'rb') drawRoti(ctx, { top: p[1] === 'polos' ? null : p[1], flip: true, t: 9, done: true }, opt.t || 0);
   else if (p[0] === 'ec') drawEsCampur(ctx, { sirup: true, susu: p[1] === 'susu', t: 9 }, opt.t || 0);
   else drawGlass(ctx, p[1], p[2] || null, 1, opt.t || 0);
@@ -373,6 +411,7 @@ export function drawNasiTelur(ctx, p, t = 0, steam = true) {
   ctx.fillStyle = '#d99a2b'; ctx.beginPath(); ctx.ellipse(7, -1, 7, 2.4, -0.15, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#7cb342'; ctx.fillRect(4, -4, 2, 1.4); ctx.fillRect(9, -3, 2, 1.4);
   if (p.cabai) { ctx.fillStyle = '#d32f2f'; ctx.beginPath(); ctx.ellipse(-12, 2, 5, 2.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ff7043'; ctx.fillRect(-14, 1, 2, 1); }
+  if (p.kornet) for (const [kx, ky] of [[-12, 2.5], [-7, 3.6], [-2, 3.2], [2, 4]]) { ellipse(ctx, kx, ky, 3.4, 2.1, '#a8443c'); ellipse(ctx, kx - 0.8, ky - 0.7, 1.5, 0.8, '#d0756b'); }
   // timun
   ellipse(ctx, 15, 3, 3, 1.6, '#a5d6a7'); ellipse(ctx, 18, 2, 3, 1.6, '#81c784');
   if (steam) drawSteam(ctx, -4, -10, t, 0.5, 2);
@@ -532,7 +571,7 @@ function lerpCol(a, b, t) {
 const DRINK_COL = { kopiHitam: '#3b2116', kopiSusu: '#b07a4d', esTeh: '#c8641e', jahe: '#5a2e18', aren: '#8a5530', susu: '#e2a46a' };
 export function drawGlass(ctx, base, addon, fill = 1, t = 0) {
   const ice = base === 'esTeh';
-  const col = addon ? DRINK_COL[addon] : DRINK_COL[base];
+  const col = addon === 'jahe' && base === 'kopiSusu' ? '#a5673a' : addon ? DRINK_COL[addon] : DRINK_COL[base];
   const h = 26, wTop = 11, wBot = 8;
   // isi
   ctx.save();
@@ -541,6 +580,7 @@ export function drawGlass(ctx, base, addon, fill = 1, t = 0) {
   ctx.fillStyle = col; ctx.fillRect(-wTop, lvl, wTop * 2, h);
   if (base === 'kopiSusu' && !addon) { ctx.fillStyle = '#f1e2c8'; ctx.fillRect(-wTop, -5, wTop * 2, 5); }
   if (addon === 'susu') { ctx.fillStyle = 'rgba(255,240,220,.6)'; ctx.fillRect(-wTop, lvl, wTop * 2, 4); }
+  if (addon === 'jahe' && base === 'kopiSusu') { ctx.fillStyle = '#f1dcc0'; ctx.fillRect(-wTop, lvl, wTop * 2, 4); ctx.fillStyle = '#e0a545'; rr(ctx, -4, lvl + 1, 7, 3.4, 1.4); ctx.fill(); }
   if (addon === 'aren') { ctx.fillStyle = '#5c3416'; ctx.fillRect(-wTop, -6, wTop * 2, 6); }
   if (ice && fill > 0.3) { ctx.fillStyle = 'rgba(235,250,255,.85)'; rr(ctx, -7, lvl + 2, 6, 6, 1.5); ctx.fill(); rr(ctx, 1, lvl + 5, 6, 6, 1.5); ctx.fill(); rr(ctx, -4, lvl + 10, 6, 5, 1.5); ctx.fill(); }
   if (!ice && fill > 0.9) { ellipse(ctx, 0, lvl + 1.5, wTop - 2, 1.8, shade(col, 0.25)); }
@@ -585,7 +625,7 @@ export function drawIngredient(ctx, id, x, y, s) {
 // buat gambar ikon sebagai dataURL untuk elemen HTML
 const iconCache = {};
 export function iconURL(kind, id, size = 64) {
-  const key = kind + ':' + id + ':' + size;
+  const key = kind + ':' + (typeof id === 'object' ? JSON.stringify(id) : id) + ':' + size;
   if (iconCache[key]) return iconCache[key];
   const c = document.createElement('canvas'); c.width = c.height = size;
   const x = c.getContext('2d');
@@ -593,6 +633,7 @@ export function iconURL(kind, id, size = 64) {
   if (kind === 'ing') drawIngredient(x, id, size / 2, size / 2, sc);
   else if (kind === 'dish') drawDish(x, id, size / 2, size * 0.62, sc * 0.95, { steam: false });
   else if (kind === 'person') { drawPerson(x, id, size / 2, size * 1.02, size / 80, { pose: 'sit', t: 1, mood: 'happy' }); }
+  else if (kind === 'hoki') drawHoki(x, size / 2, size * 0.93, size / 52, 0.6);
   else if (kind === 'cat') drawCat(x, size / 2, size * 0.95, size / 60, 0, true);
   iconCache[key] = c.toDataURL();
   return iconCache[key];
