@@ -8,6 +8,7 @@ import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { initAnalytics, track, trackExit } from './analytics.js';
 import { setLite } from './art.js';
+import { muatSimpanan, segarkanKode } from './kode-bersama.js';
 
 const KEY = 'mampirdulu.save.v1';          // permainan utama
 const KEY_BEBAS = 'mampirdulu.bebas.v1';   // Mode Bebas (terpisah dari permainan utama)
@@ -68,6 +69,7 @@ class App {
 
   boot() {
     this.slot = 'main';
+    muatSimpanan(); setTimeout(() => segarkanKode(), 1500);
     const saved = lsGet(KEY);
     if (saved && saved.v === 1 && !(saved.phase === 'tamat' && saved.ended === 'kalah' && (saved.babak || 1) === 1)) {
       this.s = saved;

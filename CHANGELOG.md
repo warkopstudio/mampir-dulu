@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.5.0 — 23 Desember 2026
+- **Kode Short berlaku di dua game:** kode dari Short Kos Tanggal Tua yang dipakai di Bertahan Sampai Gajian sekarang juga berlaku di sini. Tokohnya datang sebagai tamu warung dengan ucapannya sendiri, modal kecil saat kode dipakai, dan tip pada kunjungan pertama. Daftar kode baru diambil dari internet dan disimpan, jadi tetap jalan saat offline. Tidak berlaku di Tantangan Harian.
+- **Hadiah silang:** menamatkan babak memberi kode untuk Bertahan Sampai Gajian, dan sebaliknya.
+- Kode lama (MAMPIRDULU, TANGGALTUA, MEONGRT) dan simpanan pemain tidak berubah.
+
 ## v1.4.2 — 22 Desember 2026
 - **Google Analytics 4 aktif** (ID G-DP83X2XSVW, properti khusus Mampir Dulu!). Yang dicatat: pemain mulai, hari dimulai/selesai (hari yang dicapai), titik berhenti saat aplikasi ditutup, tutorial, Babak 1/2 tamat, pemain kembali di hari lain, plus event v1.4.0 (nama warkop, tantangan harian, kartu bagikan, tautan teman, rahasia Pak RT, Mode Rekam). Uji lokal dan mode debug tidak ikut tercatat.
 

@@ -3,6 +3,7 @@
 //  State sepenuhnya JSON, jadi bisa disimpan kapan saja.
 // ============================================================
 import * as D from './data.js';
+import { BERSAMA } from './kode-bersama.js';
 
 // ---------- RNG ber-seed (mulberry32) ----------
 export function rng(s) {
@@ -821,6 +822,11 @@ function completeCustomer(s, c) {
     s.pop = clamp(s.pop + (good ? 8 : -6), D.DEMAND.popMin, D.DEMAND.popMax);
     emit({ t: 'mystery', good, bonus });
   }
+  // tamu dari kode Short: tip tambahan pada kunjungan pertamanya
+  if (c.tamuKode) {
+    const g = (s.tamuKode || []).find(x => x.id === c.tamuKode);
+    if (g && !g.datang) { g.datang = s.day; s.saldo += D.KODE_TAMU.tip; ds.bonus += D.KODE_TAMU.tip; emit({ t: 'toast', text: `${c.name} meninggalkan tip Rp${D.KODE_TAMU.tip.toLocaleString('id-ID')}. Salam dari Kos Tanggal Tua!` }); }
+  }
   // langganan
   if (c.regular) {
     const r = s.regulars[c.regular] ||= { visits: 0 };
@@ -1070,7 +1076,16 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
   let c = { id: s.nextCid++, type, look: genLook(s, type), st: 'walk', t: 0, seat: null, order: [], arrivedAt: s.clock, mood: 'neutral' };
   // pelanggan tetap / KTT / misterius
   if (forced && forced.order) { c.order = []; }
-  if (!forced && !inGroup) {
+  // tamu dari kode Short: datang dalam waktu dekat setelah kodenya dipakai, sesudah itu sesekali saja
+  const tamuBaru = !forced && !inGroup && !s.challenge && (s.tamuKode || []).find(g => !g.datang), tamuLama = !tamuBaru && !forced && !inGroup && !s.challenge && (s.tamuKode || []).filter(g => !(ds.guestsSeen || {})[g.id]);
+  const tamu = tamuBaru ? (rng(s) < D.KODE_TAMU.peluang ? tamuBaru : null) : tamuLama && tamuLama.length && rng(s) < D.GUEST_CHANCE * 0.5 ? pick(s, tamuLama) : null;
+  if (tamu) {
+    const kid = Object.keys(D.KTT).find(k => k !== 'pakrt' && D.KTT[k].name.toLowerCase() === tamu.name.toLowerCase());
+    (ds.guestsSeen ||= {})[tamu.id] = true;
+    c.type = 'mahasiswa'; c.look = genLookSeeded(s, tamu.id, c.type); c.name = tamu.name; c.guest = tamu.id; c.tamuKode = tamu.id; c.line = tamu.line;
+    if (kid) { c.ktt = kid; c.fav = D.KTT[kid].fav; }
+  }
+  if (!forced && !inGroup && !tamu) {
     const regs = D.REGULARS.filter(r => !ds.regularsSeen[r.id]);
     if (regs.length && rng(s) < 0.09) {
       const r = pick(s, regs); ds.regularsSeen[r.id] = true;
@@ -1118,6 +1133,7 @@ function spawnCustomer(s, ph, inGroup = false, forced = null) {
   // utang & nawar
   const utangP = c.ktt === 'butagih' ? 1 : (tua ? D.DEMAND.tanggalTua.utang : D.DEMAND.tanggalMuda.utang);
   if (forced?.order) { /* pembeli contoh tutorial: tanpa utang/nawar */ }
+  else if (c.tamuKode) { /* tamu dari kode Short: bayar penuh */ }
   else if (!c.mystery && !c.lima && rng(s) < utangP) c.ask = 'utang';
   else if (c.ktt === 'pakirit') c.ask = 'nawar';
   // tempat
@@ -1342,10 +1358,18 @@ export function labTry(s, base, extras) {
 }
 export function redeemCode(s, raw) {
   const code = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
-  const c = D.CODES[code];
+  const sh = Object.prototype.hasOwnProperty.call(BERSAMA, code) ? BERSAMA[code] : null;
+  const c = Object.prototype.hasOwnProperty.call(D.CODES, code) ? D.CODES[code] : sh ? { type: 'tamu', warga: sh.warga, tamu: sh.tamu } : null;
   if (!c) return { ok: false, msg: 'Kode tidak dikenal.' };
   if (s.codesUsed.includes(code)) return { ok: false, msg: 'Kode ini sudah dipakai.' };
+  if (c.type === 'tamu' && s.challenge) return { ok: false, msg: 'Kode Short tidak berlaku di Tantangan Harian. Pakai di permainan utama.' };
   s.codesUsed.push(code);
+  if (c.type === 'tamu') {
+    const T = D.KODE_TAMU, n = (s.tamuKode ||= []).length, modal = n < T.batas ? T.modal : T.modalKecil;
+    s.saldo += modal; s.tamuKode.push({ id: 'kode_' + code, name: c.warga, line: c.tamu, datang: 0 });
+    emit({ t: 'sfx', n: 'fanfare' });
+    return { ok: true, msg: `Modal Rp${modal.toLocaleString('id-ID')} masuk. ${c.warga} akan mampir ke warungmu!` };
+  }
   if (c.type === 'recipe') { s.recipes[c.id] = true; emit({ t: 'recipe', id: c.id }); if (c.id === 'kopiAren') addStock(s, 'aren', 5, D.INGREDIENTS.aren.base / D.INGREDIENTS.aren.pack); }
   if (c.type === 'cash') s.saldo += c.amount;
   if (c.type === 'item') addStock(s, c.item, c.q, 0);

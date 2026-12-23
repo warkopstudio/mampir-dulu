@@ -1,4 +1,4 @@
-# Mampir Dulu! — Simulator Warkop (v1.4.2)
+# Mampir Dulu! — Simulator Warkop (v1.5.0)
 
 Game simulator warkop 2D untuk HP (web, bisa dipasang sebagai aplikasi/PWA). Kamu anak kos yang membuka warkop kecil di teras. Rebus mi, goreng bakwan, seduh kopi, layani pembeli, belanja di pasar subuh, dan kumpulkan **Rp1.000.000 dalam 14 hari** untuk menyewa kios di ujung gang.
 
@@ -46,6 +46,10 @@ Buka `js/data.js`, cari `export const CODES`, lalu tambah baris, misalnya:
 GAJIANLAGI: { type: 'cash', amount: 20000, msg: 'Bonus Rp20.000 masuk!' },
 ```
 Jenis kode: `recipe` (buka resep, `id` = nama resep), `cash` (`amount`), `item` (`item` + `q`). Kode contoh bawaan: `MAMPIRDULU` (Kopi Susu Aren Teras) dan `TANGGALTUA` (Es Teh Tarik Kos). Kode rahasia `MEONGRT` (Rp20.000) hanya didapat dari Pak RT yang tidur di meja (ketuk 5 kali); pengaturannya di `CATNAP`.
+
+## Kode bersama dengan Bertahan Sampai Gajian (v1.5)
+Kode dari Short Kos Tanggal Tua berlaku di dua game. Studio Kos menulis daftarnya ke `kode/daftar.json` di repo `ceritapakrt/game-kos`, dan `js/kode-bersama.js` membacanya. Di sini kode membawa tokohnya sebagai tamu warung: modal kecil saat dipakai dan tip pada kunjungan pertama. Besarnya diatur di `KODE_TAMU` (`js/data.js`), bukan di daftar. Tanpa internet, game memakai daftar terakhir yang tersimpan. Kode Short tidak berlaku di Tantangan Harian supaya skornya adil.
+Menamatkan babak memberi kode `KODE_SILANG` untuk Bertahan Sampai Gajian. Sebaliknya, `ANAKKOSLOLOS` didapat dari game itu.
 
 ## Menambah pembeli tamu (nama dari komentar IG)
 Buka `js/data.js`, cari `export const GUESTS = [` lalu tambah satu baris per tamu di dalam kurung:

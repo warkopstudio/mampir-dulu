@@ -6,7 +6,7 @@
 //  (lihat README bagian "Sumber harga").
 // ============================================================
 
-export const VERSION = '1.4.2';
+export const VERSION = '1.5.0';
 
 // ============================================================
 //  PENGATURAN UNTUK PEMILIK GAME — isi di sini
@@ -224,7 +224,21 @@ export const CODES = {
   MAMPIRDULU: { type: 'recipe', id: 'kopiAren', msg: 'Resep Kopi Susu Aren Teras terbuka! Gula aren kini dijual di pasar.' },
   TANGGALTUA: { type: 'recipe', id: 'tehTarik', msg: 'Resep Es Teh Tarik Kos terbuka!' },
   MEONGRT:    { type: 'cash', amount: 20000, msg: 'Pak RT menyelipkan Rp20.000 dari bawah bantalnya. Rahasia ya!' },
+  // hadiah silang: didapat dari menamatkan "Bertahan Sampai Gajian" (kosTanggalTua)
+  ANAKKOSLOLOS: { type: 'cash', amount: 20000, msg: 'Kamu sudah terbukti tahan sampai gajian. Modal warung Rp20.000 masuk!' },
+  // kode Short Kos Tanggal Tua yang sama dengan di "Bertahan Sampai Gajian"
+  AMPLOP:     { type: 'tamu', warga: 'Bu Tagih',      tamu: 'Kopi susu satu. Amplopnya jangan dibuka dulu ya, Nak.' },
+  PARKIR:     { type: 'tamu', warga: 'Pak Parkir',    tamu: 'Kopi hitam, Bang. Parkirnya dua ribu, eh, kebiasaan.' },
+  RAMAI:      { type: 'tamu', warga: 'Bang Konter',   tamu: 'Konter tutup, jadi saya ngopi. Sabtu ini ramai sekali.' },
+  KERUPUK:    { type: 'tamu', warga: 'Mbah Kapan',    tamu: 'Teh saja. Kerupuknya Mbah bawa sendiri.' },
+  SENTER:     { type: 'tamu', warga: 'Pak Hansip',    tamu: 'Kopi hitam buat ronda. Senter saya nyalakan ya.' },
+  PUTARBALIK: { type: 'tamu', warga: 'Si Lawan Arah', tamu: 'Saya nggak salah jalan. Warungnya yang pindah.' },
+  GAJIAN:     { type: 'tamu', warga: 'Bendahara Kos', tamu: 'Kopi satu, notanya dua. Buat laporan kas.' },
 };
+// Kode Short membawa tokohnya sebagai tamu warung: modal kecil saat kode dipakai, lalu tip saat tamunya selesai dilayani.
+// Sesudah batas, modalnya mengecil supaya pemain yang mengumpulkan banyak kode tidak menamatkan babak dari kode saja.
+export const KODE_TAMU = { modal: 10000, batas: 5, modalKecil: 2000, tip: 5000, peluang: 0.3 };
+export const KODE_SILANG = { game: 'Bertahan Sampai Gajian', kode: 'JURAGANTERAS', url: 'https://kos.littlefindsbylia.my.id/' };
 
 // Bahan untuk Dapur Coba
 export const LAB_BASES = ['miGoreng', 'miRebus', 'miNyemek', 'bakwan', 'tempe', 'pisang', 'kopiHitam', 'kopiSusu', 'esTeh', 'nasiTelur', 'rotiBakar', 'esCampur'];

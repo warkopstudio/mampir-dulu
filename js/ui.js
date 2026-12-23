@@ -4,6 +4,7 @@
 import * as G from './game.js';
 import * as D from './data.js';
 import { track } from './analytics.js';
+import { segarkanKode } from './kode-bersama.js';
 import { iconURL, resolveLook, drawDish, drawIngredient, drawBowl, drawGlass, drawGorengan, drawCat, rr, drawPerson } from './art.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -491,7 +492,7 @@ export class UI {
         <div class="muted" style="margin-top:6px"><b>Tambahan</b> (ketuk lagi untuk menambah, maks 3)</div><div class="lab-pick" id="lExtra"></div>
         <div class="row" style="margin-top:8px"><div id="lSel" style="flex:1;font-weight:800;font-size:12.5px"></div><button class="sbtn red" id="lTry">Coba!</button></div>
         <div id="lOut" style="margin-top:6px;font-weight:800"></div></div>
-      <div class="box"><h3>🔑 Kode Rahasia</h3><p class="muted">Kode dibagikan di media sosial byLia & Kos Tanggal Tua.</p>
+      <div class="box"><h3>🔑 Kode Rahasia</h3><p class="muted">Kode dibagikan di media sosial byLia. Kode dari Short Kos Tanggal Tua juga berlaku di sini: tokohnya datang sebagai tamu.</p>
         <div class="row"><input class="code" id="cIn" maxlength="20" placeholder="KETIK KODE"><button class="sbtn teal" id="cGo">Pakai</button></div><div id="cOut" style="margin-top:6px;font-weight:800"></div></div>`;
     let base = null, extras = [];
     const LB = D.LAB_BASES.filter(b => !D.LAB_BASES_B2.includes(b) || (s.babak || 1) >= 2);
@@ -512,7 +513,9 @@ export class UI {
       $('#lOut', body).innerHTML = r.found ? `🎉 <span style="color:#2e7d32">${r.msg}</span>` : `😅 ${r.msg}`;
       if (r.found) { setTimeout(() => this.resepTab(body), 1400); this.app.save(); } else { extras = []; draw(); this.app.audio.play(r.ok ? 'page' : 'nope'); }
     };
-    $('#cGo', body).onclick = () => { const r = G.redeemCode(s, $('#cIn', body).value); $('#cOut', body).innerHTML = r.ok ? `🎉 <span style="color:#2e7d32">${r.msg}</span>` : `⚠️ ${r.msg}`; if (r.ok) { track('code_redeemed', { code: String($('#cIn', body).value).trim().toUpperCase() }); this.app.save(); setTimeout(() => this.resepTab(body), 1400); } else this.app.audio.play('nope'); };
+    $('#cGo', body).onclick = async () => { const isi = $('#cIn', body).value, go = $('#cGo', body); if (go.disabled) return; let r = G.redeemCode(s, isi);
+      if (!r.ok && r.msg === 'Kode tidak dikenal.' && isi.trim()) { go.disabled = true; $('#cOut', body).textContent = 'Memeriksa kode terbaru...'; const dapat = await segarkanKode(true); go.disabled = false; if (!body.isConnected || this.s !== s) return; r = G.redeemCode(s, isi); if (!r.ok && !dapat && r.msg === 'Kode tidak dikenal.') r = { ok: false, msg: 'Kode belum bisa diperiksa. Sambungkan internet, lalu coba lagi.' }; }
+      $('#cOut', body).innerHTML = r.ok ? `🎉 <span style="color:#2e7d32">${r.msg}</span>` : `⚠️ ${r.msg}`; if (r.ok) { track('code_redeemed', { code: String($('#cIn', body).value).trim().toUpperCase() }); this.app.save(); setTimeout(() => this.resepTab(body), 1400); } else this.app.audio.play('nope'); };
   }
 
   // ---------------- Dialog di tengah hari ----------------
@@ -623,6 +626,7 @@ export class UI {
       <div class="box"><div class="stat"><span>Gelar</span><b>${G.title(s)}</b></div><div class="stat"><span>Pembeli babak ini</span><span>${st.served}</span></div>
       <div class="stat"><span>Untung babak ini</span><span>${rp(st.profit)}</span></div><div class="stat"><span>Resep rahasia</span><span>${found}/${Object.keys(D.RECIPES).length}</span></div><div class="stat"><span>Combo terbaik</span><span>x${s.totals.bestCombo}</span></div><div class="stat"><span>Saldo akhir</span><b>${rp(s.saldo)}</b></div></div>
       ${bab >= 2 ? `<div class="soon"><span class="lock">🔒</span><div><b>Babak 3: ${D.NEXT_BABAK[3].name} · Segera</b><div style="color:#cfd8dc;font-size:12px">${D.NEXT_BABAK[3].desc} Tunggu kabarnya di media sosial byLia.</div></div></div>` : ''}
+      ${win ? this.silangBox() : ''}
       ${win || this.app.bebasInfo().unlocked ? `<div class="box">🌙 <b>Mode Bebas</b> terbuka: lanjut berjualan tanpa batas hari. Ada di menu utama.</div>` : ''}
       ${this.linkBtn('youtube', '▶ Tonton Kos Tanggal Tua sambil menunggu', 'red')}
       <div class="footer"><button class="big-btn green" data-a="share">📸 Bagikan Kartu</button><div style="height:8px"></div>
@@ -630,13 +634,20 @@ export class UI {
         ${win ? `<button class="big-btn ghost" data-a="bebas">🌙 Main Mode Bebas</button><div style="height:8px"></div>` : ''}
         <button class="big-btn ghost" data-a="menu">🏠 Menu Utama</button><div style="height:8px"></div>
         <button class="big-btn ghost" data-a="again">Main Lagi dari Awal</button>${this.feedbackBtn()}</div>`);
-    this.bindPromo(el, 'end'); this.bindFeedback(el, 'end');
+    this.bindPromo(el, 'end'); this.bindFeedback(el, 'end'); this.bindSilang(el);
     if (!win && !s.loseTracked) { s.loseTracked = true; track('game_lose', { babak: bab, day: s.day, saldo: Math.round(s.saldo) }); }
     el.querySelector('[data-a="share"]').onclick = () => this.showShare(() => this.showEnd());
     el.querySelector('[data-a="menu"]').onclick = () => { this.app.backToMain(); this.showTitle(true); };
     const rt = el.querySelector('[data-a="retry"]'); if (rt) rt.onclick = () => { if (!confirm('Ulangi Babak 2 dari hari 1? Saldo kembali seperti awal Babak 2.')) return; this.app.retryBabak(2); };
     const bb = el.querySelector('[data-a="bebas"]'); if (bb) bb.onclick = () => this.app.startBebas(false);
     el.querySelector('[data-a="again"]').onclick = () => { if (!confirm('Mulai dari Babak 1? Progres permainan utama akan hilang (Mode Bebas tetap ada).')) return; this.app.newGame(); this.showIntro(); };
+  }
+  // hadiah silang: kode untuk game Kos Tanggal Tua, didapat setelah menamatkan babak
+  silangBox() { const K = D.KODE_SILANG; return `<div class="box gift"><b>🎁 Hadiah untuk game satunya</b><p>Kode <b class="kode-silang">${K.kode}</b> membuka Kartu Emas di game <b>${K.game}</b>, gratis juga.</p><div class="row" style="gap:8px"><button class="sbtn teal" data-a="silangSalin">Salin kode</button><a class="sbtn" data-a="silangBuka" href="${K.url}" target="_blank" rel="noopener">Main ▶</a></div></div>`; }
+  bindSilang(el) {
+    const b = el.querySelector('[data-a="silangSalin"]'), a = el.querySelector('[data-a="silangBuka"]'); if (!b) return;
+    b.onclick = () => { const k = D.KODE_SILANG.kode; const ok = () => { b.textContent = '✓ Tersalin'; }; try { navigator.clipboard.writeText(k).then(ok, () => { b.textContent = k; }); } catch (e) { b.textContent = k; } track('cross_code_copy', { code: k }); };
+    if (a) a.addEventListener('click', () => track('cross_game_open', { game: 'ktt' }));
   }
   // ---------------- Tamat Babak 1: serah kunci kios ----------------
   showBabakDone() {
@@ -659,10 +670,11 @@ export class UI {
         <div class="stat"><span>Combo terbaik</span><b>x${s.totals.bestCombo}</b></div>
         <div class="stat"><span>Langganan tetap</span><b>${Object.values(s.regulars || {}).filter(r => r.visits >= 3).length}</b></div></div>
       <div class="box gift"><b>Babak 2: ${B2.name}</b><p>Sewa kios ${rp(B2.kioskCost)} dibayar dari saldo. Modal awal kios: <b>${rp(carry)}</b> (termasuk amplop selamatan ${rp(B2.startBonus)}). Resep, langganan, upgrade, dan nama baikmu ikut pindah.</p></div>
+      ${this.silangBox()}
       <div class="box">🌙 <b>Mode Bebas</b> terbuka: warung teras bisa terus buka tanpa batas hari, dari menu utama.</div>
       <div class="footer"><button class="big-btn green pulse" data-a="b2">Lanjut ke Babak 2 →</button><div style="height:8px"></div>
         <div class="row" style="gap:8px"><button class="big-btn ghost" data-a="share" style="flex:1">📸 Bagikan</button><button class="big-btn ghost" data-a="menu" style="flex:1">🏠 Menu Utama</button></div></div>`, { cls: 'sheet card' });
-    this.keyAnim(el.querySelector('#keyArt'));
+    this.keyAnim(el.querySelector('#keyArt')); this.bindSilang(el);
     el.querySelector('[data-a="b2"]').onclick = () => { this.app.startBabak(2); this.showIntro2(); };
     el.querySelector('[data-a="share"]').onclick = () => this.showShare(() => this.showBabakDone());
     el.querySelector('[data-a="menu"]').onclick = () => this.showTitle(true);
