@@ -1,5 +1,5 @@
 // Service worker: simpan semua file game agar bisa dimainkan offline.
-const CACHE = 'mampir-dulu-v1.6.1';
+const CACHE = 'mampir-dulu-v1.6.2';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/main.js', './js/game.js', './js/data.js', './js/render.js', './js/art.js', './js/ui.js', './js/ekstra.js', './js/simpanan.js', './js/audio.js', './js/analytics.js', './js/kode-bersama.js', './js/traktir.js',

@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.6.2 — 25 Desember 2026
+- Tombol **Traktir Pak RT** juga ada di menu Ikuti Kami, jadi bisa ditemukan sebelum babak selesai. Simpanan dan kode tidak berubah.
+
 ## v1.6.1 — 25 Desember 2026
 - Tombol kecil **Traktir Pak RT** (Trakteer) di layar akhir babak dan akhir Tantangan Harian, dengan Pak RT yang bergerak di sampingnya. Tidak muncul selama berjualan. Simpanan dan kode tidak berubah.
 - Tautan ke laman **littlefindsbylia.my.id** di menu utama dan di Ikuti Kami.

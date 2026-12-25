@@ -6,7 +6,7 @@
 //  (lihat README bagian "Sumber harga").
 // ============================================================
 
-export const VERSION = '1.6.1';
+export const VERSION = '1.6.2';
 
 // ============================================================
 //  PENGATURAN UNTUK PEMILIK GAME — isi di sini
@@ -23,7 +23,7 @@ export const CONFIG = {
     // membuka DM langsung (bentuknya ig.me/m/NAMA_AKUN). Kosong = memakai tautan profil Instagram di atas
     dm: 'https://ig.me/m/littlefindsbylia',
   },
-  // tombol "Traktir Pak RT" (Trakteer) di layar akhir babak dan akhir Tantangan Harian. Kosong = tidak tampil
+  // tombol "Traktir Pak RT" (Trakteer) di layar akhir babak, akhir Tantangan Harian, dan Ikuti Kami. Kosong = tidak tampil
   traktir: 'https://trakteer.id/littlefindsbylia',
   // hari-hari yang menampilkan satu baris ajakan menonton Kos Tanggal Tua di layar akhir hari
   promoDays: [2, 5, 8, 11],

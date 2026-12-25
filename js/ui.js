@@ -213,9 +213,10 @@ export class UI {
       ${this.linkBtn('youtube', '▶ Tonton di YouTube', 'red')}
       ${this.linkBtn('instagram', '📷 Instagram', 'ghost')}
       ${this.linkBtn('tiktok', '🎵 TikTok', 'ghost')}
+      ${this.traktirBox()}
       ${this.dmLine()}
       <p class="muted" style="margin-top:6px">Kode rahasia game kadang diselipkan di video. Ketik di Kelola → Resep.</p>`, { cls: 'sheet card', onClose: back });
-    this.bindPromo(el, 'follow'); this.bindDM(el);
+    this.bindPromo(el, 'follow'); this.bindDM(el); this.bindTraktir(el, 'ikuti');
   }
   showTV() {
     const back = this.modal ? null : undefined;
