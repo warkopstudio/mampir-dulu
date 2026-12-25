@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.6.1 — 25 Desember 2026
+- Tombol kecil **Traktir Pak RT** (Trakteer) di layar akhir babak dan akhir Tantangan Harian, dengan Pak RT yang bergerak di sampingnya. Tidak muncul selama berjualan. Simpanan dan kode tidak berubah.
+- Tautan ke laman **littlefindsbylia.my.id** di menu utama dan di Ikuti Kami.
+
 ## v1.6.0 — 23 Desember 2026
 - **Babak 3 "Buka 24 Jam":** warung buka dari jam 6 pagi sampai jam 5 subuh. Kafe Senja tutup jam 9 malam, lalu datang satpam, perawat, dan sopir truk. Target Rp4.500.000 dalam 14 hari. Ada klinik 24 jam di seberang, papan 24 JAM, borongan malam, malam final bola dengan siaran di TV, dan pelanggan yang ketiduran.
 - **Pegawai bergiliran:** Ucup, Sari, dan Bang Jali (koki malam) dijadwalkan per shift. Terlalu lama jaga membuat mereka lelah dan lambat. Ada tombol atur otomatis.

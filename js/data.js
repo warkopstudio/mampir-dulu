@@ -6,7 +6,7 @@
 //  (lihat README bagian "Sumber harga").
 // ============================================================
 
-export const VERSION = '1.6.0';
+export const VERSION = '1.6.1';
 
 // ============================================================
 //  PENGATURAN UNTUK PEMILIK GAME — isi di sini
@@ -16,12 +16,15 @@ export const CONFIG = {
   gaId: 'G-DP83X2XSVW',
   // Akun promosi (menu Ikuti Kami, TV di warung, baris akhir hari)
   links: {
+    laman: 'https://littlefindsbylia.my.id/?utm_source=mampir_dulu&utm_medium=game',
     youtube: 'https://www.youtube.com/@kostanggaltua',
     instagram: 'https://www.instagram.com/littlefindsbylia/',
     tiktok: 'https://www.tiktok.com/@littlefindsbyliaa',
     // membuka DM langsung (bentuknya ig.me/m/NAMA_AKUN). Kosong = memakai tautan profil Instagram di atas
     dm: 'https://ig.me/m/littlefindsbylia',
   },
+  // tombol "Traktir Pak RT" (Trakteer) di layar akhir babak dan akhir Tantangan Harian. Kosong = tidak tampil
+  traktir: 'https://trakteer.id/littlefindsbylia',
   // hari-hari yang menampilkan satu baris ajakan menonton Kos Tanggal Tua di layar akhir hari
   promoDays: [2, 5, 8, 11],
   // alamat game (dipakai di kartu bagikan & tautan Tantang Teman)

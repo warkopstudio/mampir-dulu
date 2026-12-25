@@ -148,10 +148,11 @@ export class UI {
             <button class="big-btn teal" data-a="ch">🏆 Tantangan Harian${this.app.runtunInfo().n ? ` <small class="api">🔥${this.app.runtunInfo().n}</small>` : ''}</button>
           </div>
           <div class="title-icons">${icons.map(([a, e, l]) => `<button class="ticon" data-a="${a}" aria-label="${l}"><i>${e}</i><span>${l}</span></button>`).join('')}</div>
+          ${D.CONFIG.links.laman ? `<a class="laman" data-promo="laman" href="${D.CONFIG.links.laman}" target="_blank" rel="noopener">littlefindsbylia.my.id</a>` : ''}
           <div class="ver">created by : @littlefindsbylia</div>
         </div>
       </div></div>`, { cls: 'title-sheet', clear: false });
-    this.titleAnim(el.querySelector('#titleArt'));
+    this.titleAnim(el.querySelector('#titleArt')); this.bindPromo(el, 'title');
     const on = (a, f) => { const b = el.querySelector(`[data-a="${a}"]`); if (b) b.onclick = () => { this.app.audio.init(); this.app.audio.play('page'); f(); }; };
     on('new', () => { this.app.newGame(); this.showIntro(); });
     on('cont', () => this.app.resume());
@@ -208,6 +209,7 @@ export class UI {
   showFollow(back) {
     const el = this.open(`<button class="close">✕</button><h2>📺 Ikuti Kami</h2>
       <p>Pak RT si kucing oranye dan warga kos punya cerita sendiri: <b>Kos Tanggal Tua</b>. Cerita pendek tentang hidup hemat, utang ke warung, dan tanggal tua yang tak kunjung gajian.</p>
+      ${this.linkBtn('laman', 'Buka laman kami<small class="sub">Game lain, komik, dan novel</small>', 'teal')}
       ${this.linkBtn('youtube', '▶ Tonton di YouTube', 'red')}
       ${this.linkBtn('instagram', '📷 Instagram', 'ghost')}
       ${this.linkBtn('tiktok', '🎵 TikTok', 'ghost')}
@@ -608,6 +610,7 @@ export class UI {
       </div>
       ${final ? '' : `<div class="teaser">${L.teaser || 'Besok hari baru. Pembeli baru, cerita baru.'}</div>`}
       ${!final && nu ? `<div class="box"><b>🔧 Upgrade berikutnya: ${nu.name}</b><p class="muted" style="margin:2px 0">${nu.desc}</p><b>${s.saldo >= nu.cost ? '✅ Saldo cukup! Beli di pasar besok.' : `Kurang ${rp(nu.cost - s.saldo)} lagi`}</b></div>` : ''}
+      ${s.mode === 'tantangan' ? this.traktirBox() : ''}
       <div class="footer">
         ${s.mode === 'tantangan' ? `<button class="big-btn green pulse" data-a="chshare">📸 Tantang Teman</button><div style="height:8px"></div><div class="row" style="gap:8px"><button class="big-btn ghost" data-a="chagain" style="flex:1">🔁 Coba Lagi</button><button class="big-btn ghost" data-a="menu" style="flex:1">🏠 Menu Utama</button></div>`
           : s.replay ? `<button class="big-btn green" data-a="endrep">Selesai, kembali ke permainan utama</button>`
@@ -616,7 +619,7 @@ export class UI {
           : `<button class="big-btn green pulse" data-a="next">Lanjut ke Hari Berikutnya →</button><div style="height:8px"></div><div class="row" style="gap:8px"><button class="big-btn ghost" data-a="share" style="flex:1">📸 Bagikan Hasil</button><button class="big-btn ghost" data-a="menu" style="flex:1">🏠 Menu Utama</button></div>`}
         ${!final && (D.CONFIG.promoDays || []).includes(L.day) && D.CONFIG.links.youtube ? `<a class="promo-line" data-promo="youtube" href="${D.CONFIG.links.youtube}" target="_blank" rel="noopener">Suka ceritanya? Tonton <b>Kos Tanggal Tua</b> ▶</a>` : ''}
       </div>`);
-    this.bindPromo(el, 'summary'); this.bindRasa(el);
+    this.bindPromo(el, 'summary'); this.bindRasa(el); this.bindTraktir(el, 'tantangan');
     const mn = el.querySelector('[data-a="menu"]'); if (mn) mn.onclick = () => { this.app.save(); this.app.backToMain(); this.showTitle(true); };
     setTimeout(() => { const kp = $('#kp', el); if (kp) kp.style.width = Math.min(100, L.saldo / GL.target * 100) + '%'; }, 120);
     const er = el.querySelector('[data-a="endrep"]'); if (er) er.onclick = () => this.app.endReplay();
@@ -649,12 +652,13 @@ export class UI {
       ${win ? this.silangBox() : ''}
       ${win || this.app.bebasInfo().unlocked ? `<div class="box">🌙 <b>Mode Bebas</b> terbuka: lanjut berjualan tanpa batas hari. Ada di menu utama.</div>` : ''}
       ${this.linkBtn('youtube', '▶ Tonton Kos Tanggal Tua sambil menunggu', 'red')}
+      ${this.traktirBox()}
       <div class="footer"><button class="big-btn green" data-a="share">📸 Bagikan Kartu</button><div style="height:8px"></div>
         ${!win && bab >= 2 && this.app.hasSnap(bab, 1) ? `<button class="big-btn" data-a="retry">🔁 Ulangi Babak ${bab} dari Hari 1</button><div style="height:8px"></div>` : ''}
         ${win ? `<button class="big-btn ghost" data-a="bebas">🌙 Main Mode Bebas</button><div style="height:8px"></div>` : ''}
         <button class="big-btn ghost" data-a="menu">🏠 Menu Utama</button><div style="height:8px"></div>
         <button class="big-btn ghost" data-a="again">Main Lagi dari Awal</button></div>`);
-    this.bindPromo(el, 'end'); this.bindRasa(el); this.bindSilang(el);
+    this.bindPromo(el, 'end'); this.bindRasa(el); this.bindSilang(el); this.bindTraktir(el, win ? 'tamat' : 'kalah');
     if (!win && !s.loseTracked) { s.loseTracked = true; track('game_lose', { babak: bab, day: s.day, saldo: Math.round(s.saldo) }); }
     el.querySelector('[data-a="share"]').onclick = () => this.showShare(() => this.showEnd());
     el.querySelector('[data-a="menu"]').onclick = () => { this.app.backToMain(); this.showTitle(true); };
@@ -669,6 +673,9 @@ export class UI {
     b.onclick = () => { const k = D.KODE_SILANG.kode; const ok = () => { b.textContent = '✓ Tersalin'; }; try { navigator.clipboard.writeText(k).then(ok, () => { b.textContent = k; }); } catch (e) { b.textContent = k; } track('cross_code_copy', { code: k }); };
     if (a) a.addEventListener('click', () => track('cross_game_open', { game: 'ktt' }));
   }
+  // tombol Trakteer, hanya di layar akhir
+  traktirBox() { return D.CONFIG.traktir && window.Traktir ? `<div class="traktir-akhir">${window.Traktir.html({ tautan: D.CONFIG.traktir })}</div>` : ''; }
+  bindTraktir(el, dari) { const a = el.querySelector('.tk-tombol'); if (a) a.addEventListener('click', () => track('traktir_open', { dari })); }
   babakBerikut(n) {
     if (D.BABAKS[n]) return `<div class="soon"><span class="lock">🔒</span><div><b>Babak ${n}: ${D.BABAKS[n].name}</b><div style="color:#cfd8dc;font-size:12px">Butuh ${rp(D.BABAKS[n - 1].target)}. ${{ 2: 'Menu baru: nasi telur, roti bakar, es campur.', 3: 'Pembeli tengah malam, pegawai bergiliran, dan dua resep baru.' }[n] || ''}</div></div></div>`;
     const N = D.NEXT_BABAK[n]; return N ? `<div class="soon"><span class="lock">🔒</span><div><b>Babak ${n}: ${N.name} · Segera</b><div style="color:#cfd8dc;font-size:12px">${N.desc} Tunggu kabarnya di media sosial byLia.</div></div></div>` : '';
@@ -699,9 +706,10 @@ export class UI {
       ${this.rasaHTML('tamat')}
       ${this.silangBox()}
       <div class="box">🌙 <b>Mode Bebas</b> terbuka: ${C.bebas} bisa terus buka tanpa batas hari, dari menu utama.</div>
+      ${this.traktirBox()}
       <div class="footer"><button class="big-btn green pulse" data-a="b2">Lanjut ke Babak ${nx} →</button><div style="height:8px"></div>
         <div class="row" style="gap:8px"><button class="big-btn ghost" data-a="share" style="flex:1">📸 Bagikan</button><button class="big-btn ghost" data-a="menu" style="flex:1">🏠 Menu Utama</button></div></div>`, { cls: 'sheet card' });
-    this.keyAnim(el.querySelector('#keyArt'), bab === 2); this.bindSilang(el); this.bindRasa(el);
+    this.keyAnim(el.querySelector('#keyArt'), bab === 2); this.bindSilang(el); this.bindRasa(el); this.bindTraktir(el, 'babak' + bab);
     el.querySelector('[data-a="b2"]').onclick = () => { this.app.startBabak(nx); if (nx === 2) this.showIntro2(); else this.showIntro3(); };
     el.querySelector('[data-a="share"]').onclick = () => this.showShare(() => this.showBabakDone());
     el.querySelector('[data-a="menu"]').onclick = () => this.showTitle(true);

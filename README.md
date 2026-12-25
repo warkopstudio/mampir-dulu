@@ -1,4 +1,4 @@
-# Mampir Dulu! — Simulator Warkop (v1.6.0)
+# Mampir Dulu! — Simulator Warkop (v1.6.1)
 
 Game simulator warkop 2D untuk HP (web, bisa dipasang sebagai aplikasi/PWA). Kamu anak kos yang membuka warkop kecil di teras. Rebus mi, goreng bakwan, seduh kopi, layani pembeli, belanja di pasar subuh, dan kumpulkan **Rp1.000.000 dalam 14 hari** untuk menyewa kios di ujung gang.
 
